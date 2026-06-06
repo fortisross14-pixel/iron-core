@@ -129,12 +129,18 @@ export function generateJunkyardWild(
   const maxLvl = options?.maxLevel ?? Math.max(1, playerLevel - 1);
   // Random integer in [minLvl, maxLvl]
   const lvl = minLvl + Math.floor(Math.random() * (Math.max(minLvl, maxLvl) - minLvl + 1));
-  return generateOpponent({
+  const bot = generateOpponent({
     level: lvl,
     rankId: 'rookie',
     forceModelId: pick(pool),
     forceFirstName: 'Wild',
   });
+  // Wild mechas have been wandering and fighting, partially drained.
+  // Random battery between 30% and 80% of their max.
+  const maxBat = 50; // standard cell for wild mechas
+  const fraction = 0.3 + Math.random() * 0.5;
+  bot.currentBattery = Math.floor(maxBat * fraction);
+  return bot;
 }
 
 /** Apply XP and handle level-ups. Returns the new bot (immutable).

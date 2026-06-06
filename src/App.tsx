@@ -28,9 +28,14 @@ import { BottomNav } from './components/BottomNav';
 export function App() {
   const { state, dispatch } = useGame();
 
-  // If a move-learn is queued and we're on a normal non-combat scene, redirect
-  // to the LearnMoveScreen. This makes the prompt feel mandatory but only
-  // appears when the player isn't mid-fight, and waits for level-ups to finish.
+  // ROUTING PRIORITY after a fight ends:
+  //   1. Level-up announcements (overlay, no scene change — highest priority)
+  //   2. Move-learn prompts (scene = 'learnMove')
+  //   3. Capture choice (scene = 'captureChoice')
+  //   4. Return to location/town
+  // Each effect waits for all higher-priority queues to drain first.
+
+  // Priority 2: move-learn queue
   useEffect(() => {
     if (state.pendingMoveLearns.length > 0
         && state.pendingLevelUps.length === 0
@@ -40,17 +45,20 @@ export function App() {
         && state.scene !== 'battleSetup') {
       dispatch({ type: 'GO_SCENE', scene: 'learnMove' });
     }
-    // And conversely — when the queue empties while on the learn screen, return to town.
-    if (state.pendingMoveLearns.length === 0 && state.scene === 'learnMove') {
+    // When move-learn queue empties, route onward — but only if no capture
+    // is pending (let the capture effect handle that).
+    if (state.pendingMoveLearns.length === 0
+        && state.scene === 'learnMove'
+        && !state.pendingCapture) {
       dispatch({ type: 'GO_SCENE', scene: 'town' });
     }
-  }, [state.pendingMoveLearns.length, state.pendingLevelUps.length, state.scene, dispatch]);
+  }, [state.pendingMoveLearns.length, state.pendingLevelUps.length, state.scene, state.pendingCapture, dispatch]);
 
-  // Capture/salvage redirect — same idea for wild-mecha-after-fight prompt.
-  // Blocked while level-ups are pending: announcements show first, capture decision after.
+  // Priority 3: capture/salvage prompt
   useEffect(() => {
     if (state.pendingCapture
         && state.pendingLevelUps.length === 0
+        && state.pendingMoveLearns.length === 0
         && state.scene !== 'captureChoice'
         && state.scene !== 'combat'
         && state.scene !== 'postfight'
@@ -60,22 +68,22 @@ export function App() {
     if (!state.pendingCapture && state.scene === 'captureChoice') {
       dispatch({ type: 'GO_SCENE', scene: 'location' });
     }
-  }, [state.pendingCapture, state.pendingLevelUps.length, state.scene, dispatch]);
+  }, [state.pendingCapture, state.pendingLevelUps.length, state.pendingMoveLearns.length, state.scene, dispatch]);
 
-  // After post-fight rewards are applied (postFight cleared), wait for any
-  // pending level-up announcements to finish, then route off the postfight
-  // scene to either capture-choice (wild capture pending) or location.
+  // Priority 4: after post-fight rewards applied, wait for ALL queues to
+  // drain, then route off the postfight scene.
   useEffect(() => {
     if (state.scene === 'postfight'
         && state.postFight === null
-        && state.pendingLevelUps.length === 0) {
+        && state.pendingLevelUps.length === 0
+        && state.pendingMoveLearns.length === 0) {
       if (state.pendingCapture) {
         dispatch({ type: 'GO_SCENE', scene: 'captureChoice' });
       } else {
         dispatch({ type: 'GO_SCENE', scene: 'location' });
       }
     }
-  }, [state.scene, state.postFight, state.pendingLevelUps.length, state.pendingCapture, dispatch]);
+  }, [state.scene, state.postFight, state.pendingLevelUps.length, state.pendingMoveLearns.length, state.pendingCapture, dispatch]);
 
   let body;
   switch (state.scene) {

@@ -75,11 +75,13 @@ export function makeCombatBot(
     armor: bot.armor,
     learnedAttacks: bot.learnedAttacks,
     side,
-    // Persistent damage: player bots start combat at their currentHp / currentBattery
-    // (or maxHp/maxBattery for opp bots — they're fresh each fight).
-    // Tournament carryover overrides this (mid-bracket continuity).
-    hp: carryover?.hp ?? (side === 'player' ? Math.max(1, bot.currentHp) : bot.maxHp),
-    bat: carryover?.bat ?? (side === 'player' ? Math.max(0, bot.currentBattery) : maxBattery),
+    // All bots start combat at their current HP/Battery.
+    // - Player bots: reflects persistent damage between fights (workshop restores).
+    // - Trainer opp bots: createBot sets currentBattery = maxBattery (full), so no change.
+    // - Wild opp bots: generateJunkyardWild randomizes currentBattery (30-80% of max).
+    // Tournament carryover (mid-bracket) overrides everything.
+    hp: carryover?.hp ?? Math.max(1, bot.currentHp ?? bot.maxHp),
+    bat: carryover?.bat ?? Math.max(0, bot.currentBattery ?? maxBattery),
     baseStats: getBotStats(bot, mentorBonuses),
     statMods: { attack: 0, defense: 0, speed: 0 },
     statuses: [],
