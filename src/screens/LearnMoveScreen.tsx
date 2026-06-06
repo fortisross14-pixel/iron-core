@@ -28,12 +28,18 @@ export function LearnMoveScreen() {
   const head = state.pendingMoveLearns[0];
   const bot = head ? state.bots.find(b => b.id === head.botId) : undefined;
 
-  // Defensive cleanup if state is inconsistent (no queue or missing bot).
+  // Defensive cleanup if state is inconsistent (no queue or missing bot/model/attack).
   useEffect(() => {
     if (!head) {
       dispatch({ type: 'GO_SCENE', scene: 'town' });
     } else if (!bot) {
       dispatch({ type: 'MOVE_LEARN_RESOLVE', replaceAttackId: null });
+    } else {
+      const m = MODELS[bot.modelId];
+      const a = ATTACKS[head.newAttackId];
+      if (!m || !a) {
+        dispatch({ type: 'MOVE_LEARN_RESOLVE', replaceAttackId: null });
+      }
     }
   }, [head, bot, dispatch]);
 
@@ -41,6 +47,9 @@ export function LearnMoveScreen() {
 
   const model = MODELS[bot.modelId];
   const newAttack = ATTACKS[head.newAttackId];
+
+  if (!model || !newAttack) return null;
+
   const tColor = theme.typeColor[model.type];
 
   // Current active model attacks (3 slots). If learnedAttacks empty, falls back to defaults.

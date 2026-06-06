@@ -41,7 +41,6 @@ export function App() {
         && state.pendingLevelUps.length === 0
         && state.scene !== 'learnMove'
         && state.scene !== 'combat'
-        && state.scene !== 'postfight'
         && state.scene !== 'battleSetup') {
       dispatch({ type: 'GO_SCENE', scene: 'learnMove' });
     }
@@ -61,7 +60,6 @@ export function App() {
         && state.pendingMoveLearns.length === 0
         && state.scene !== 'captureChoice'
         && state.scene !== 'combat'
-        && state.scene !== 'postfight'
         && state.scene !== 'naming') {
       dispatch({ type: 'GO_SCENE', scene: 'captureChoice' });
     }
