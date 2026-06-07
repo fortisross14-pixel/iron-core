@@ -1,20 +1,29 @@
 /**
  * VOLTSPIRE — town places. Lightning-themed.
  *
- * Story flow:
- *   1. Arrive (`krait_rematch_won`) → Square + Market + 3 faction houses + Lounge open.
- *      Tournament Hall is visible but has only the amateur tournament open.
- *   2. Visit each faction house: they tell you their story, you can't join yet.
- *      Each faction visit sets a flag (`volt_natures_visited`, etc).
- *      All three visited → `volt_factions_all_visited` is set by reducer logic.
- *   3. Visit the Bronze Champion in his Lounge. He fights you (probable loss),
- *      then unlocks the two Storm Fields grind zones. Flag: `volt_lounge_intro_done`.
- *   4. With all factions visited, the Gatekeeper place activates on the Square.
- *      Defeat the Gatekeeper → `volt_gatekeeper_defeated` → factions joinable.
- *   5. Sign with a faction → `faction_signed` → faction-quest fight unlocked.
- *   6. Win Voltspire Amateur Tournament → unlock Bronze Champion's House
- *      (free heal, mentor dialogue), and unlock Hollowmere + Emberbold on world map.
- *   7. Official / Pro tournaments here are visible-but-locked until tier matches.
+ * Story flow (reconciled — see INTEGRATION.md):
+ *   1. Arrive (`krait_rematch_won`) → Square, Market, 3 faction houses, the
+ *      Outer Storm Fields, and the Circuit (amateur cup) all open.
+ *   2. Grind the Outer Storm Fields → win Voltspire Bronze → the Inner Storm
+ *      Fields open (`voltspire_bronze_won`).
+ *   3. Win the Voltspire Apex Cup (top seed = Halloran, am_030) →
+ *      `halloran_defeated` → re-enter the Square → the world opens.
+ *   4. Affiliate with a faction at any of the three houses ("Consider
+ *      Affiliation"). Official / Pro cups here are visible-but-tier-locked.
+ *
+ * CHANGES vs. original:
+ *   - Both Storm Fields gated on `volt_lounge_intro_done`, which nothing set,
+ *     so neither grind zone was reachable. Re-gated to `krait_rematch_won`
+ *     (Outer) and `voltspire_bronze_won` (Inner).
+ *   - `volt_tournament.tournamentIds` pointed at non-existent ids; corrected to
+ *     the real cups (bronze/apex/silver). (The hall renders by hostLocationId,
+ *     so this was cosmetic, but now it's accurate.)
+ *   - Removed the two `fight_story` stubs (`volt_lounge`, `volt_gatekeeper`):
+ *     all `fight_story` places route to the Krait-hardcoded gate screen, and
+ *     the gatekeeper's gate flag `volt_factions_all_visited` was never produced.
+ *     Faction joining is via the "Consider Affiliation" flow (unaffected);
+ *     Halloran is the Apex Cup's #1 seed.
+ *   - Fixed non-existent material ids (lightning_capacitor / rare_circuit).
  */
 
 import type { Place } from './types';
@@ -46,9 +55,9 @@ export const VOLTSPIRE_PLACES: Place[] = [
     sellMultiplier: 0.5,
   },
 
-  // ============ Faction houses — visit-able from the start ============
-  // Visiting each one sets a story flag; once all three are visited the
-  // gatekeeper unlocks. Joining requires defeating the gatekeeper first.
+  // ============ Faction houses — visit-able from arrival ============
+  // Affiliate via "Consider Affiliation" (the faction_pick flow). Tell their
+  // story; the choice is the player's whenever they're ready.
   {
     id: 'volt_natures',
     cityId: 'voltspire',
@@ -56,7 +65,7 @@ export const VOLTSPIRE_PLACES: Place[] = [
     kind: 'faction_house',
     factionId: 'naturesOwn',
     shortDesc: "Faction house · Nature's Own.",
-    desc: 'A walled garden inside the city. Old bio-frames graze in the back. The Grove-Keeper greets you warmly. "Sit. I\'ll tell you what we stand for. But before you ask — no, we can\'t sign you until you\'ve passed the gatekeeper. Talk to the other two as well, then go find Halloran. He waits past the eastern arch."',
+    desc: 'A walled garden inside the city. Old bio-frames graze in the back. The Grove-Keeper greets you warmly. "Sit. I\'ll tell you what we stand for. Hear the other two out as well — then, when you\'re ready, choose. We grow things slowly here. We can wait for you."',
     requires: { storyFlags: ['krait_rematch_won'] },
     challengeCoachIds: [],
   },
@@ -67,7 +76,7 @@ export const VOLTSPIRE_PLACES: Place[] = [
     kind: 'faction_house',
     factionId: 'elementalists',
     shortDesc: 'Faction house · The Elementalists.',
-    desc: 'A circle of wagons just inside the western wall. Smoke, water-pumps, salt-burned banners. Their spokesperson talks fast: "We\'re the wildest of the three, and proud of it. You want to know more? Then come back when you\'ve fought Halloran. We don\'t talk paperwork before the gatekeeper. Visit the others too, while you\'re at it."',
+    desc: 'A circle of wagons just inside the western wall. Smoke, water-pumps, salt-burned banners. Their spokesperson talks fast: "We\'re the wildest of the three, and proud of it. Don\'t sign with your head — sign with your gut. But hear the others first. No regrets in the Convergence."',
     requires: { storyFlags: ['krait_rematch_won'] },
     challengeCoachIds: [],
   },
@@ -78,42 +87,26 @@ export const VOLTSPIRE_PLACES: Place[] = [
     kind: 'faction_house',
     factionId: 'industrials',
     shortDesc: 'Faction house · The Industrials.',
-    desc: 'A clean stone building with a brass door. A receptionist takes your name on a paper ledger. "Industrials sign no one who hasn\'t passed Halloran. He\'s by the eastern arch, past the storm-pylon row. Make sure you\'ve heard what the other two factions have to say first — we don\'t want regrets."',
+    desc: 'A clean stone building with a brass door. A receptionist takes your name on a paper ledger. "The Industrials build the cities, the circuits, the MFC itself. Affiliate when you\'re certain — we keep our records, and our records keep us. Hear the other two out first; we don\'t want regrets either."',
     requires: { storyFlags: ['krait_rematch_won'] },
     challengeCoachIds: [],
   },
 
-  // ============ The Bronze Champion's Lounge — story hub ============
-  // Open from the start. Visiting it sparks an intro fight with the Bronze
-  // Champion. On loss (likely), he unlocks the grind zones. On win, he's
-  // pleasantly surprised and still unlocks them.
-  {
-    id: 'volt_lounge',
-    cityId: 'voltspire',
-    name: "The Bronze Lounge",
-    kind: 'fight_story',
-    shortDesc: "Trainer's hangout. Free advice. Hard sparring.",
-    desc: 'A low-ceilinged hall behind the market. Off-duty trainers play cards and trade scrap. The Bronze Champion — Renn Quickstep — keeps a corner table here. He looks up when you walk in. "New face. Want a sparring match? I\'ll go easy. If you can hold your own, I\'ll tell you where to grind."',
-    requires: { storyFlags: ['krait_rematch_won'] },
-  },
-
   // ============ Storm Fields — grind zones ============
-  // Unlocked after the Bronze Lounge intro. Two zones for tier-appropriate
-  // grinding before/after the gatekeeper fight.
   {
     id: 'volt_storm_fields_basic',
     cityId: 'voltspire',
     name: 'The Outer Storm Fields',
     kind: 'grind_place',
     shortDesc: 'Beginner lightning wilds, LV 3-5.',
-    desc: 'Just past the eastern wall. Loose lightning mechas drift between the pylons, mostly young or damaged frames. Renn says this is where everyone starts.',
-    requires: { storyFlags: ['volt_lounge_intro_done'] },
+    desc: 'Just past the eastern wall. Loose lightning mechas drift between the pylons, mostly young or damaged frames. Where every Voltspire trainer starts.',
+    requires: { storyFlags: ['krait_rematch_won'] },
     spawnPool: [
       { modelId: 'brittle_charge', minLevel: 3, maxLevel: 5 },
       { modelId: 'sparkfly',       minLevel: 3, maxLevel: 5 },
       { modelId: 'conduit_pup',    minLevel: 3, maxLevel: 5 },
     ],
-    materialPool: ['scrap_metal', 'copper_wire', 'lightning_capacitor'],
+    materialPool: ['scrap_metal', 'copper_wire', 'salvaged_plate'],
     diskDropChance: 0.10,
     diskPool: ['stat_atk_1', 'stat_spd_1'],
   },
@@ -122,49 +115,32 @@ export const VOLTSPIRE_PLACES: Place[] = [
     cityId: 'voltspire',
     name: 'The Inner Storm Fields',
     kind: 'grind_place',
-    shortDesc: 'Stronger lightning wilds, LV 5-10. Rares possible.',
+    shortDesc: 'Stronger lightning wilds, LV 5-10. Rares possible. Opens after Bronze.',
     desc: 'Deeper into the pylon network where the air smells like ozone constantly. Bigger frames here, and rumors of rare hunter mechas that pack-hunt the lightning paths.',
-    requires: { storyFlags: ['volt_lounge_intro_done'] },
+    requires: { storyFlags: ['voltspire_bronze_won'] },
     spawnPool: [
-      { modelId: 'storm_cur',      minLevel: 5, maxLevel: 8 },
-      { modelId: 'arc_marauder',   minLevel: 6, maxLevel: 9 },
-      { modelId: 'thunder_owl',    minLevel: 7, maxLevel: 10 },
+      { modelId: 'storm_cur',    minLevel: 5, maxLevel: 8 },
+      { modelId: 'arc_marauder', minLevel: 6, maxLevel: 9 },
+      { modelId: 'thunder_owl',  minLevel: 7, maxLevel: 10 },
     ],
-    materialPool: ['scrap_metal', 'copper_wire', 'lightning_capacitor', 'rare_circuit'],
+    materialPool: ['scrap_metal', 'copper_wire', 'cracked_core'],
     diskDropChance: 0.20,
     diskPool: ['stat_atk_2', 'stat_spd_2', 'atk_disk_spark'],
   },
 
-  // ============ The Gatekeeper ============
-  // Unlocks after visiting all three faction houses. Beating him opens
-  // faction joining.
-  {
-    id: 'volt_gatekeeper',
-    cityId: 'voltspire',
-    name: "Halloran's Post",
-    kind: 'fight_story',
-    shortDesc: 'The gatekeeper. Pass him to join a faction.',
-    desc: 'An old wood pavilion at the eastern arch. Halloran "The Toll" sits in the only chair, polishing a battery housing. Three lightning mechas idle behind him in repair cradles. He looks up. "So. The factions sent you. Show me what you\'ve got, kid."',
-    requires: { storyFlags: ['volt_factions_all_visited'] },
-  },
-
   // ============ Tournament Hall ============
-  // Three tournaments here: amateur is open immediately, official and pro
-  // are visible-but-locked behind tier gates.
   {
     id: 'volt_tournament',
     cityId: 'voltspire',
     name: 'The Circuit',
     kind: 'tournament',
-    shortDesc: 'Voltspire arena. Three leagues.',
-    desc: "The eastern hub of the lightning circuit. Storm-pylons hum directly over the arena floor. Amateurs run year-round; official and pro events open when you've earned your tier.",
+    shortDesc: 'Voltspire arena. Bronze, Apex, Silver.',
+    desc: "The eastern hub of the lightning circuit. Storm-pylons hum directly over the arena floor. The Bronze and Apex amateur cups run year-round; the Silver (official) event opens when you've earned your tier.",
     requires: { storyFlags: ['krait_rematch_won'] },
-    tournamentIds: ['voltspire_amateur', 'voltspire_official', 'voltspire_pro'],
+    tournamentIds: ['voltspire_bronze', 'voltspire_apex', 'voltspire_silver'],
   },
 
   // ============ Bronze Champion's House ============
-  // Unlocked after winning Voltspire Amateur. Acts as a free workshop heal
-  // + dialogue hub + the place Renn tells you about Hollowmere and Emberbold.
   {
     id: 'volt_champ_house',
     cityId: 'voltspire',

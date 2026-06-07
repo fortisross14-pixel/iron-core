@@ -11,13 +11,23 @@ import { IRONHAVEN_PLACES } from './Ironhaven';
 import { VOLTSPIRE_PLACES } from './Voltspire';
 import { EMBERBOLD_PLACES } from './Emberbold';
 import { HOLLOWMERE_PLACES } from './Hollowmere';
+import { THORNWELL_PLACES } from './Thornwell';
+import { CAIRNMARK_PLACES } from './Cairnmark';
+import { RIMEFALL_PLACES } from './Rimefall';
+import { AURALIS_PLACES } from './Auralis';
+import { SALTGILL_PLACES } from './Saltgill';
 import type { Place } from './types';
 
 export const CITY_PLACES: Record<string, Place[]> = {
   ironhaven: IRONHAVEN_PLACES,
   voltspire: VOLTSPIRE_PLACES,
   emberbold: EMBERBOLD_PLACES,
+  thornwell: THORNWELL_PLACES,
+  cairnmark: CAIRNMARK_PLACES,
+  rimefall: RIMEFALL_PLACES,
   hollowmere: HOLLOWMERE_PLACES,
+  auralis: AURALIS_PLACES,
+  saltgill: SALTGILL_PLACES,
 };
 
 export const ALL_PLACES: Place[] = Object.values(CITY_PLACES).flat();

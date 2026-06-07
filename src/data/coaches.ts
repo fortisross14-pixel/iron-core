@@ -26,6 +26,8 @@
 
 export type TrainerTier = 'amateur' | 'official' | 'professional' | 'elite';
 
+import { TRAINERS_EXPANSION } from './coachesExpansion';
+
 export interface CoachTeamSlot {
   modelId: string;
   level: number;
@@ -166,7 +168,7 @@ export const TRAINERS_PRESIDENTS: Record<string, Trainer> = {
     id: 'pres_naturesOwn',
     firstName: 'Saren', surname: 'Greenwall',
     tier: 'elite', fame: 18000,
-    homeCityId: 'voltspire',  // faction house host
+    homeCityId: 'hollowmere',  // faction house host
     flavor: "Nature's Own president. Walks barefoot in the grove year-round.",
     team: [
       { modelId: 'yggdra',       level: 28 },
@@ -178,7 +180,7 @@ export const TRAINERS_PRESIDENTS: Record<string, Trainer> = {
     id: 'pres_elementalists',
     firstName: 'Karro', surname: 'Maelstrom',
     tier: 'elite', fame: 19000,
-    homeCityId: 'voltspire',
+    homeCityId: 'hollowmere',
     flavor: 'Elementalist president. Says less than she has fights for.',
     team: [
       { modelId: 'poseidon_mk1', level: 28 },
@@ -190,7 +192,7 @@ export const TRAINERS_PRESIDENTS: Record<string, Trainer> = {
     id: 'pres_industrials',
     firstName: 'Garrick', surname: 'Steelvein',
     tier: 'elite', fame: 20000,
-    homeCityId: 'voltspire',
+    homeCityId: 'hollowmere',
     flavor: 'Industrial president. Wears a pressed suit even in the foundries.',
     team: [
       { modelId: 'juggernaut_a', level: 28 },
@@ -240,6 +242,7 @@ export const ALL_TRAINERS: Record<string, Trainer> = {
   ...TRAINERS_OFFICIAL,
   ...TRAINERS_PRESIDENTS,
   ...TRAINERS_ULTIMATE,
+  ...TRAINERS_EXPANSION,
 };
 
 export const TRAINER_LIST: Trainer[] = Object.values(ALL_TRAINERS);
