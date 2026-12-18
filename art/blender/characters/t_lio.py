@@ -37,3 +37,33 @@ for s in (-1, 1):
     box((0.23, 0.34, 0.10), at=(s*0.30, 0, 1.43), bevel=0.02, mat=ACCENT, parent=body)
     cone(0.035, 0.15, at=(s*0.13, 0, 1.87), mat=ACCENT, parent=head)
 cyl(0.07, 0.025, at=(0, -0.21, 1.27), rot=(90, 0, 0), mat=ACCENT, parent=body)
+
+# Layered boots, articulated gloves and collar.
+import bpy
+trim, hide, hair = metal('#ffe14a'), matte('#332427'), matte('#2c2232')
+for s, side in ((-1,'L'),(1,'R')):
+    hand, boot = (bpy.data.objects[p+side] for p in ('arm','leg'))
+    x, t = s*0.32, s*0.13
+    cyl(.105,.22,(t,0,.215),mat=hide,parent=boot,r2=.114)
+    for z in (.16,.31):
+        cyl(.118,.034,(t,0,z),mat=STEEL,parent=boot)
+    box((.192,.164,.094),(t,-.133,.102),mat=hide,parent=boot,bevel=.029)
+    box((.132,.061,.125),(t,-.079,.405),mat=COAT,parent=boot,bevel=.026)
+    ball(.09,(x,-.022,.867),mat=hide,parent=hand,detail=2,scale=(.92,1,1.16))
+    for k in (-1,0,1):
+        box((.038,.059,.078),(x+k*.041,-.082,.845),mat=hide,parent=hand,bevel=.011)
+    ball(.045,(x-s*.066,-.066,.888),mat=hide,parent=hand)
+    cyl(.105,.169,(x,0,1.056),mat=hide,parent=hand,r2=.098)
+    for z in (.996,1.118):
+        cyl(.109,.024,(x,0,z),mat=trim,parent=hand)
+    box((.073,.039,.125),(x,-.097,1.058),mat=STEEL,parent=hand,bevel=.012)
+    ball(.151,(x*.94,0,1.342),mat=STEEL,parent=hand,detail=2,scale=(1,1.11,.62))
+    cyl(.026,.031,(x*.94,-.153,1.344),(90,0,0),trim,hand)
+    box((.093,.212,.129),(s*.113,0,1.412),(0,s*24,0),hide,body,.02)
+    ball(.034,(s*.138,-0.015,1.588),mat=SKIN,parent=head)
+    box((.127,.072,.088),(s*.143,-.205,.983),mat=hide,parent=body,bevel=.016)
+    ball(.016,(s*.143,-.247,.983),mat=trim,parent=body)
+    cyl(.078,.057,(s*.154,0,1.624),(0,90,0),hide,head)
+    cyl(.047,.063,(s*.162,0,1.624),(0,90,0),trim,head)
+box((.255,.075,.058),(0,-.137,1.671),mat=hide,parent=head,bevel=.015)
+
