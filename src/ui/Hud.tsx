@@ -31,11 +31,19 @@ export function Hud() {
           <button className="icon-btn" onClick={() => open('settings')} aria-label="Settings">⚙</button>
         </div>
       </div>
+      {!s.flags.has_starter && (
+        <div className="tracker">
+          <span className="tracker-tag main">START</span>
+          <span className="tracker-title">A mecha of your own</span>
+          <span className="tracker-sub">{s.flags.met_bram ? 'Click a mecha on the benches' : 'Talk to Uncle Bram'}</span>
+        </div>
+      )}
       {tq && (
         <button className="tracker" onClick={() => open('quests')}>
           <span className={`tracker-tag ${tq.q.main ? 'main' : ''}`}>{tq.st.s === 'ready' ? 'RETURN' : tq.q.main ? 'MAIN' : 'SIDE'}</span>
           <span className="tracker-title">{tq.q.title}</span>
           <span className="tracker-sub">{tq.st.s === 'ready' ? `Talk to ${giverName(tq.q.giver)}` : progress(tq) ?? tq.q.where}</span>
+          <span className="tracker-hint">Tap to switch quest</span>
         </button>
       )}
       <div className="hud-bottom">

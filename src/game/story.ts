@@ -6,7 +6,7 @@ import { G, S, emit, say, toast, startQuest, turnInQuest, setFlag, addItem, addC
 import { QUESTS } from '../data/quests';
 import { TOURNAMENTS } from '../data/tournaments';
 import { W, removeEnt, dropLoot, enterZone, type Ent } from '../world/runtime';
-import { makeMecha, alive, healFull, mechaName, species } from './mecha';
+import { makeMecha, alive, healFull, mechaName, species, maxHp } from './mecha';
 import { createBattle } from './battle';
 import { ITEMS, type ItemId } from '../data/items';
 import { sfx, setAmbient } from '../engine/audio';
@@ -45,11 +45,20 @@ export function talk(id: string) {
   switch (id) {
     case 'bram': {
       const B = (t: string) => p('Uncle Bram', t, 'bram');
+      if (!s.flags.met_bram) return say([
+        B(`There you are, ${s.name}. Big day.`),
+        B('The Foundry needs Operators. You’re ready.'),
+        B('Three frames on the benches. Pick one. It’s yours.'),
+      ], { onEnd: () => { setFlag('met_bram'); saveGame(); emit(); } });
+      if (!s.flags.has_starter) return say([B('Not without a mecha, kid.'), B('Pick one on the benches. Click it to see its card.')]);
+      // Bram always patches the team up
+      const hurt = s.party.some(m => m.hp < maxHp(m) || m.status);
+      if (hurt) { healParty(); sfx('heal'); toast('Bram repaired your team', '#7fd04b'); }
       if (q('q_fields') === 'ready') return say([B('Three down. Not bad.'), B('Take these Bind Cores. Weaken a wild one, then throw.')], { onEnd: () => turnInQuest('q_fields') });
       if (q('q_bind') === 'ready') return say([B('Your first bind! The core hums when it trusts you.'), B('Now: the Foundry Cup at the Academy. Win it.')], { onEnd: () => turnInQuest('q_bind') });
-      if (q('q_fields') === 'active') return say([B('Scrap Fields are east, past the gate road.'), B('Beat three wild ones. Come back alive.')]);
-      if (q('q_bind') === 'active') return say([B('Hit it till it’s weak. Then a Bind Core.'), B('Low HP, better odds.')]);
-      return say([B('Workshop’s open. Swap your team anytime inside.'), B('And rest at home if you’re hurt.')]);
+      if (q('q_fields') === 'active') return say([B(hurt ? 'Bolts tightened. Good as new.' : 'Scrap Fields are east, out the door and along the road.'), B('Beat three wild ones. Come back alive.')]);
+      if (q('q_bind') === 'active') return say([B(hurt ? 'There. All patched up.' : 'Hit it till it’s weak. Then a Bind Core.'), B('Low HP, better odds.')]);
+      return say([B(hurt ? 'There. Team’s good as new.' : 'Come by any time. I’ll patch them up.'), B('The rack by the wall swaps your team.')]);
     }
     case 'ines': {
       const I = (t: string) => p('Registrar Ines', t, 'ines');
@@ -99,6 +108,25 @@ export function talk(id: string) {
   }
 }
 
+// ------------------------------------------------------------ the starter
+export function pickStarter(sp: string) {
+  const s = S();
+  if (s.party.length) return;
+  const m = makeMecha(sp, 5);
+  addMecha(m);
+  s.dex[sp] = 'caught';
+  for (const pd of ZONES.workshop.pedestals ?? []) { markSeen(pd.sp); removeEnt('ped_' + pd.sp); }
+  setFlag('has_starter');
+  G.overlay = null;
+  sfx('levelup');
+  const B = (t: string) => p('Uncle Bram', t, 'bram');
+  say([
+    B(`${species(m).surname}. Good pick.`),
+    B('First job: the Scrap Fields, east of town.'),
+    B('Beat three wild mechas. Then come back here.'),
+  ], { onEnd: () => { startQuest('q_fields', true); saveGame(); emit(); } });
+}
+
 // ------------------------------------------------------------ buildings
 export function enterBuilding(b: BuildingDef) {
   sfx('open');
@@ -115,8 +143,10 @@ export function enterBuilding(b: BuildingDef) {
       return;
     case 'shop': G.overlay = { kind: 'shop', premium: W.zone === 'voltspire' }; emit(); return;
     case 'storage':
-      healParty();
       G.overlay = { kind: 'storage' }; emit(); return;
+    case 'enter':
+      if (b.to) { G.tRound = 0; enterZone(b.to, b.tx ?? ZONES[b.to].start[0], b.ty ?? ZONES[b.to].start[1]); }
+      return;
     case 'tournament': {
       const t = Object.values(TOURNAMENTS).find(x => x.host === b.id);
       if (t) { G.overlay = { kind: 'tournament', id: t.id }; emit(); }
@@ -295,6 +325,13 @@ export function interact(e: Ent | null, door: { x: number; y: number } | null) {
   if (!e) return;
   switch (e.kind) {
     case 'npc': talk(e.id); break;
+    case 'pedestal':
+      if (!S().flags.met_bram) { talk('bram'); break; }
+      G.overlay = { kind: 'card', species: e.sp, mecha: makeMecha(e.sp, 5), pick: true }; emit();
+      break;
+    case 'station':
+      if (e.def.action === 'storage') { G.overlay = { kind: 'storage' }; emit(); }
+      break;
     case 'collector': startCollector(e); break;
     case 'boss': startBoss(e); break;
     case 'wild': startWild(e); break;

@@ -375,6 +375,11 @@ export function render(g: CanvasRenderingContext2D, v: View, dt: number) {
       nameTag(g, e.noticed < 0 ? e.def.name : `${e.def.name} · ${e.def.title}`, cx, top, ts, e.noticed < 0 ? '#9a9080' : '#ffb27a');
     } else if (e.kind === 'boss') {
       nameTag(g, e.def.name, cx, e.y * ts - v.camY - ts * 1.9, ts, '#ff5a3a');
+    } else if (e.kind === 'pedestal') {
+      const sp = MODELS[e.sp];
+      nameTag(g, sp?.surname ?? e.sp, cx, e.y * ts - v.camY - ts * 0.95, ts * 0.9, TYPE_COLOR[sp?.type ?? 'steel']);
+    } else if (e.kind === 'station') {
+      nameTag(g, e.def.label, cx, e.y * ts - v.camY - ts * 0.6, ts * 0.85, '#ffd890');
     } else if (e.kind === 'wild') {
       const sp = MODELS[e.sp];
       nameTag(g, `${sp?.surname ?? e.sp} · ${e.lv}`, cx, e.y * ts - v.camY - ts * 0.85, ts * 0.85, TYPE_COLOR[sp?.type ?? 'steel']);
@@ -404,6 +409,9 @@ function drawEnt(g: CanvasRenderingContext2D, e: Ent, v: View, t: number) {
       drawSprite(g, mechaImg(e.def.team[0].sp), cx, by, ts * 2.3 * pulse, faceToPlayer, 0);
       break;
     }
+    case 'pedestal':
+      drawSprite(g, mechaImg(e.sp), cx, by, ts * 1.1, 1, Math.sin(t * 2.5 + e.x * 3) * ts * 0.02);
+      break;
     case 'wild': {
       const moving = e.path.length > 0;
       const bob = moving ? Math.abs(Math.sin(t * 10 + e.x)) * ts * 0.06 : Math.sin(t * 2.5 + e.x * 3) * ts * 0.02;

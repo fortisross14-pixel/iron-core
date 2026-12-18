@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { G, S, emit, useGame, saveGame, wipeSave, toast } from '../game/store';
+import { G, S, emit, useGame, saveGame, wipeSave, toast, trackedQuest, trackQuest } from '../game/store';
 import { maxHp, mechaName, species, stats, xpToNext, MAX_ENERGY, alive, type Mecha } from '../game/mecha';
 import { MODEL_LIST, MODELS, RARITY_INFO } from '../data/models';
 import { MOVES } from '../data/moves';
@@ -9,7 +9,7 @@ import { TOURNAMENTS } from '../data/tournaments';
 import { MechaArt, PersonArt, TypeBadge } from './Art';
 import { TYPE_COLOR } from '../engine/assets';
 import { sfx, setAmbient } from '../engine/audio';
-import { runTournament } from '../game/story';
+import { runTournament, pickStarter } from '../game/story';
 import { TYPE_INFO } from '../data/types';
 import { defaultQuality } from '../world/WorldView';
 
@@ -38,7 +38,7 @@ export function Overlay() {
     case 'shop': return <ShopSheet premium={o.premium} />;
     case 'storage': return <StorageSheet />;
     case 'tournament': return <TournamentSheet id={o.id} />;
-    case 'card': return <CardSheet sp={o.species} m={o.mecha} />;
+    case 'card': return <CardSheet sp={o.species} m={o.mecha} pick={o.pick} />;
     case 'settings': return <SettingsSheet />;
   }
 }
@@ -52,7 +52,7 @@ function MechaRow({ m, onClick, right }: { m: Mecha; onClick?: () => void; right
       <div className="mrow-main">
         <div className="mrow-top"><b>{mechaName(m)}</b><span className="muted">LV {m.level}</span><TypeBadge type={sp.type} /></div>
         <div className="bar"><div className="bar-fill" style={{ width: `${f * 100}%`, background: f > 0.5 ? '#7fd04b' : f > 0.2 ? '#ffd24a' : '#ff4a3a' }} /></div>
-        <div className="muted small">{m.hp}/{maxHp(m)} HP · XP {m.xp}/{xpToNext(m.level)}</div>
+        <div className="muted small">{m.hp}/{maxHp(m)} HP · XP {m.xp}/{xpToNext(m.level)}{m.disk && ITEMS[m.disk as ItemId] ? <span style={{ color: ITEMS[m.disk as ItemId].color }}> · ◈ +{ITEMS[m.disk as ItemId].regen}ϟ</span> : null}</div>
       </div>
       {right}
     </div>
@@ -80,8 +80,16 @@ function BagSheet() {
   if (use) {
     const it = ITEMS[use];
     return (
-      <Sheet title={`Use ${it.name}`}>
+      <Sheet title={`${it.regen ? 'Fit' : 'Use'} ${it.name}`}>
         {s.party.map(m => {
+          if (it.regen) {
+            const fitted = m.disk === use;
+            return <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={fitted} onClick={() => {
+              s.bag[use] = (s.bag[use] ?? 0) - 1;
+              if (m.disk) s.bag[m.disk as ItemId] = (s.bag[m.disk as ItemId] ?? 0) + 1;   // old disk back to the bag
+              m.disk = use; sfx('heal'); saveGame(); setUse(null); emit();
+            }}>{fitted ? 'Fitted' : m.disk ? 'Swap' : 'Fit'}</button>} />;
+          }
           const ok = it.revive ? !alive(m) : alive(m) && (it.energy ? m.energy < MAX_ENERGY : m.hp < maxHp(m));
           return <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={!ok} onClick={() => {
             s.bag[use] = (s.bag[use] ?? 0) - 1;
@@ -107,7 +115,7 @@ function BagSheet() {
             <span className="item-icon" style={{ color: it.color }}>{it.icon}</span>
             <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc}</span></div>
             <span className="qty">×{s.bag[k]}</span>
-            {usable ? <button className="btn small" onClick={() => { sfx('click'); setUse(k); }}>Use</button> : <span className="muted small">in battle</span>}
+            {usable ? <button className="btn small" onClick={() => { sfx('click'); setUse(k); }}>{it.regen ? 'Fit' : 'Use'}</button> : <span className="muted small">in battle</span>}
           </div>
         );
       })}
@@ -143,15 +151,21 @@ function QuestSheet() {
   const list = QUEST_LIST.filter(q => s.quests[q.id]);
   const order = { ready: 0, active: 1, done: 2 } as const;
   list.sort((a, b) => order[s.quests[a.id].s] - order[s.quests[b.id].s] || Number(b.main) - Number(a.main));
+  const cur = trackedQuest()?.q.id;
   return (
     <Sheet title="Quests">
+      <div className="muted small pad">Tap a quest to follow it. A beacon on the map shows where to go.</div>
+      {!list.length && <div className="muted small pad">No quests yet. Talk to people with a ! over their head.</div>}
       {list.map(q => {
         const st = s.quests[q.id];
         const g = q.goal;
         const n = 'n' in g ? ` (${Math.min(st.n, g.n)}/${g.n})` : '';
+        const on = cur === q.id;
         return (
-          <div key={q.id} className={`qrow ${st.s}`}>
-            <div className="qrow-top"><span className={`tracker-tag ${q.main ? 'main' : ''}`}>{st.s === 'done' ? 'DONE' : st.s === 'ready' ? 'RETURN' : q.main ? 'MAIN' : 'SIDE'}</span><b>{q.title}</b></div>
+          <div key={q.id} className={`qrow ${st.s} ${on ? 'tracked' : ''}`} role={st.s !== 'done' ? 'button' : undefined}
+            onClick={() => { if (st.s !== 'done') { sfx('click'); trackQuest(q.id); } }}>
+            <div className="qrow-top"><span className={`tracker-tag ${q.main ? 'main' : ''}`}>{st.s === 'done' ? 'DONE' : st.s === 'ready' ? 'RETURN' : q.main ? 'MAIN' : 'SIDE'}</span><b>{q.title}</b>
+              {st.s !== 'done' && <span className={`qtrack ${on ? 'on' : ''}`}>{on ? '◉ Following' : '○ Follow'}</span>}</div>
             {st.s !== 'done' && <div className="small">{q.desc}{n}</div>}
             {st.s !== 'done' && <div className="muted small">{q.where}</div>}
           </div>
@@ -163,7 +177,7 @@ function QuestSheet() {
 
 function ShopSheet({ premium }: { premium: boolean }) {
   const s = S();
-  const stock = ITEM_LIST.filter(i => premium || !['overclock_core', 'revive_spark'].includes(i.id));
+  const stock = ITEM_LIST.filter(i => premium || !['overclock_core', 'revive_spark', 'surge_disk'].includes(i.id));
   return (
     <Sheet title={premium ? 'Spire Market' : 'Ironhaven Market'}>
       <div className="muted small pad">You have <b className="gold">{s.credits} cr</b></div>
@@ -241,7 +255,7 @@ function TournamentSheet({ id }: { id: string }) {
   );
 }
 
-export function CardSheet({ sp, m }: { sp: string; m?: Mecha }) {
+export function CardSheet({ sp, m, pick }: { sp: string; m?: Mecha; pick?: boolean }) {
   const d = MODELS[sp];
   const caught = S().dex[sp] === 'caught';
   const st = m ? stats(m) : null;
@@ -274,7 +288,12 @@ export function CardSheet({ sp, m }: { sp: string; m?: Mecha }) {
             </>
           )}
           {!m && !caught && <div className="muted small">Seen in the wild. Bind one to learn more.</div>}
-          <button className="btn" onClick={close}>Close</button>
+          {pick ? (
+            <div className="card-pick">
+              <button className="btn btn-primary big" onClick={() => pickStarter(sp)}>Take {d.surname}</button>
+              <button className="btn" onClick={close}>Look at the others</button>
+            </div>
+          ) : <button className="btn" onClick={close}>Close</button>}
         </div>
       </div>
     </div>

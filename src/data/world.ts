@@ -4,9 +4,9 @@
  * building or a road is a one-number change here.
  */
 
-export type ZoneId = 'ironhaven' | 'scrapfields' | 'stormroad' | 'voltspire';
+export type ZoneId = 'workshop' | 'ironhaven' | 'scrapfields' | 'stormroad' | 'voltspire';
 export type PropKind = 'tree' | 'deadtree' | 'rock' | 'scrap' | 'crate' | 'pylon' | 'lamp' | 'barrel' | 'bush' | 'stack' | 'gear' | 'cliff' | 'wall';
-export type BuildingAction = 'home' | 'shop' | 'tournament' | 'storage' | 'clinic' | 'none';
+export type BuildingAction = 'home' | 'shop' | 'tournament' | 'storage' | 'clinic' | 'enter' | 'none';
 
 export interface Look {
   /** coat / armor color */ coat: string;
@@ -41,6 +41,8 @@ export interface BuildingDef {
   label: string;
   x: number; y: number; w: number; h: number;   // footprint in tiles (door is centered on the bottom edge)
   action: BuildingAction;
+  /** for action 'enter': the interior zone and where you appear in it */
+  to?: ZoneId; tx?: number; ty?: number;
   roof: string;
   wall: string;
 }
@@ -79,7 +81,7 @@ export interface ZoneDef {
   id: ZoneId;
   name: string;
   subtitle: string;
-  kind: 'town' | 'wild';
+  kind: 'town' | 'wild' | 'interior';
   w: number; h: number;
   seed: number;
   /** ground colors: base, variant, road, water */
@@ -98,6 +100,10 @@ export interface ZoneDef {
   spawns: SpawnDef[];
   search: SearchDef[];
   boss?: BossDef;
+  /** starter mechas on workbenches (shown until you pick one) */
+  pedestals?: { sp: string; x: number; y: number }[];
+  /** things you use: storage rack */
+  stations?: { id: string; label: string; action: 'storage'; x: number; y: number }[];
   start: [number, number];
   /** level shown on the zone banner */
   levels?: string;
@@ -106,6 +112,29 @@ export interface ZoneDef {
 const L = (coat: string, accent: string, hat: Look['hat'] = 'none', big = false): Look => ({ coat, accent, hat, big });
 
 export const ZONES: Record<ZoneId, ZoneDef> = {
+  workshop: {
+    id: 'workshop', name: "Uncle Bram's Workshop", subtitle: 'Ironhaven', kind: 'interior',
+    w: 14, h: 11, seed: 5, dark: 0,
+    ground: ['#3b2a1e', '#432f20', '#5a2e24', '#1d3346'],
+    border: 'wall',
+    roads: [{ pts: [[6, 5], [6, 9]], w: 2 }],
+    scatter: [],
+    props: [
+      { kind: 'lamp', x: 2, y: 2 }, { kind: 'lamp', x: 11, y: 2 }, { kind: 'gear', x: 11, y: 7 },
+      { kind: 'crate', x: 2, y: 7 }, { kind: 'barrel', x: 2, y: 8 }, { kind: 'barrel', x: 11, y: 8 },
+    ],
+    buildings: [],
+    exits: [{ x: 6, y: 9, w: 2, h: 2, to: 'ironhaven', tx: 13, ty: 10, requires: 'has_starter', blockedNpc: 'bram' }],
+    npcs: [
+      { id: 'bram', name: 'Uncle Bram', role: 'Mechanic', x: 7, y: 3, look: L('#5a4636', '#ffb000', 'goggles', true) },
+    ],
+    pedestals: [{ sp: 'hearthling', x: 4, y: 5 }, { sp: 'tideling', x: 7, y: 5 }, { sp: 'sprouting', x: 10, y: 5 }],
+    stations: [{ id: 'rack', label: 'Storage rack', action: 'storage', x: 3, y: 3 }],
+    collectors: [],
+    spawns: [],
+    search: [],
+    start: [7, 8],
+  },
   ironhaven: {
     id: 'ironhaven', name: 'Ironhaven', subtitle: 'Foundry Village', kind: 'town',
     w: 34, h: 26, seed: 11, dark: 0.25,
@@ -124,14 +153,13 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     ],
     buildings: [
       { id: 'home', label: 'HOME', x: 3, y: 4, w: 5, h: 5, action: 'home', roof: '#5a2f22', wall: '#6d5a48' },
-      { id: 'workshop', label: "UNCLE'S WORKSHOP", x: 10, y: 3, w: 7, h: 6, action: 'storage', roof: '#3b3b44', wall: '#5b4a3a' },
+      { id: 'workshop', label: "UNCLE'S WORKSHOP", x: 10, y: 3, w: 7, h: 6, action: 'enter', to: 'workshop', tx: 7, ty: 8, roof: '#3b3b44', wall: '#5b4a3a' },
       { id: 'market', label: 'MARKET', x: 19, y: 4, w: 5, h: 5, action: 'shop', roof: '#6b4a1f', wall: '#5d4c3d' },
       { id: 'academy', label: 'FOUNDRY ACADEMY', x: 12, y: 15, w: 9, h: 6, action: 'tournament', roof: '#2e3a4a', wall: '#4d4a46' },
       { id: 'foundry', label: 'FOUNDRY', x: 25, y: 15, w: 7, h: 6, action: 'none', roof: '#2a2522', wall: '#3d3028' },
     ],
     exits: [{ x: 33, y: 11, w: 1, h: 3, to: 'scrapfields', tx: 2, ty: 15 }],
     npcs: [
-      { id: 'bram', name: 'Uncle Bram', role: 'Mechanic', x: 15, y: 10, look: L('#5a4636', '#ffb000', 'goggles', true) },
       { id: 'odda', name: 'Odda', role: 'Grower', x: 8, y: 14, look: L('#3f5a33', '#c9a65a', 'hood') },
       { id: 'pell', name: 'Pell', role: 'Trader', x: 24, y: 13, look: L('#6b3a2a', '#e0c070', 'cap') },
       { id: 'ines', name: 'Registrar Ines', role: 'Foundry Cup', x: 18, y: 23, look: L('#2e3a4a', '#7fd6ff', 'none') },
@@ -160,7 +188,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     collectors: [
       { id: 'c_vey', name: 'Vey Pelt', title: 'Scrap Collector', x: 14, y: 13, sight: 4, team: [{ sp: 'scrap_grunt', lv: 4 }], hello: 'Fresh Operator? Let’s see that core.', lose: 'Huh. Uncle Bram teaches well.', reward: 120, look: L('#4b3b2b', '#a0a0a0', 'cap') },
       { id: 'c_mira', name: 'Mira Sol', title: 'Junk Diver', x: 27, y: 15, sight: 4, team: [{ sp: 'rust_husk', lv: 4 }, { sp: 'feral_grub', lv: 5 }], hello: 'These fields are mine. Prove otherwise.', lose: 'Fine. Share the scrap.', reward: 180, look: L('#2f4a4a', '#7fd04b', 'hood') },
-      { id: 'c_dorn', name: 'Dorn Ashe', title: 'Foundry Hand', x: 38, y: 20, sight: 5, team: [{ sp: 'iron_jack', lv: 6 }, { sp: 'pebble_kin', lv: 6 }], hello: 'Shift’s over. Time to fight.', lose: 'Back to the line, then.', reward: 260, look: L('#5a3a2a', '#ff7a2f', 'goggles') },
+      { id: 'c_dorn', name: 'Dorn Ashe', title: 'Foundry Hand', x: 38, y: 20, sight: 5, team: [{ sp: 'iron_jack', lv: 5 }, { sp: 'pebble_kin', lv: 6 }], hello: 'Shift’s over. Time to fight.', lose: 'Back to the line, then.', reward: 260, look: L('#5a3a2a', '#ff7a2f', 'goggles') },
     ],
     spawns: [
       { x: 3, y: 3, w: 14, h: 9, count: 4, pool: [{ sp: 'rust_husk', min: 2, max: 4, w: 4 }, { sp: 'feral_grub', min: 2, max: 4, w: 4 }, { sp: 'scrap_grunt', min: 3, max: 4, w: 2 }] },
@@ -197,13 +225,13 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     collectors: [
       { id: 'c_tamsin', name: 'Tamsin Rook', title: 'Road Runner', x: 11, y: 12, sight: 5, team: [{ sp: 'voltrunner', lv: 8 }, { sp: 'sparkfly', lv: 8 }], hello: 'Storm Road toll. Pay in sparks.', lose: 'Toll waived. Go.', reward: 320, look: L('#3a3a22', '#ffe14a', 'goggles') },
       { id: 'c_gessa', name: 'Gessa Vane', title: 'Nature’s Own', x: 24, y: 20, sight: 4, team: [{ sp: 'thorncrawler', lv: 9 }, { sp: 'mosspup', lv: 9 }], hello: 'You smell like a foundry. Fight me.', lose: 'Grow what was broken, Operator.', reward: 360, look: L('#2f4a2a', '#9be06a', 'hood') },
-      { id: 'c_kade', name: 'Kade Morrow', title: 'Elementalist', x: 43, y: 12, sight: 5, team: [{ sp: 'emberpup', lv: 10 }, { sp: 'brinekit', lv: 10 }, { sp: 'glassthorn', lv: 10 }], hello: 'The storm decides. Let it.', lose: 'The storm chose you. Today.', reward: 450, look: L('#4a2a2a', '#7fd6ff', 'hood') },
+      { id: 'c_kade', name: 'Kade Morrow', title: 'Elementalist', x: 43, y: 12, sight: 5, team: [{ sp: 'emberpup', lv: 8 }, { sp: 'brinekit', lv: 8 }, { sp: 'glassthorn', lv: 8 }], hello: 'The storm decides. Let it.', lose: 'The storm chose you. Today.', reward: 450, look: L('#4a2a2a', '#7fd6ff', 'hood') },
     ],
     spawns: [
       { x: 3, y: 2, w: 14, h: 9, count: 4, pool: [{ sp: 'voltrunner', min: 7, max: 9, w: 3 }, { sp: 'sparkfly', min: 7, max: 9, w: 3 }, { sp: 'digbug', min: 7, max: 8, w: 2 }] },
       { x: 3, y: 18, w: 26, h: 10, count: 5, pool: [{ sp: 'stone_jack', min: 8, max: 10, w: 3 }, { sp: 'thorncrawler', min: 8, max: 10, w: 3 }, { sp: 'conduit_pup', min: 8, max: 10, w: 2 }, { sp: 'storm_cur', min: 9, max: 10, w: 1 }] },
-      { x: 38, y: 2, w: 12, h: 9, count: 3, pool: [{ sp: 'arc_marauder', min: 10, max: 12, w: 2 }, { sp: 'glassthorn', min: 10, max: 11, w: 2 }, { sp: 'voltrunner', min: 10, max: 12, w: 3 }] },
-      { x: 38, y: 19, w: 12, h: 9, count: 3, pool: [{ sp: 'storm_cur', min: 10, max: 12, w: 2 }, { sp: 'thunder_owl', min: 11, max: 12, w: 1 }, { sp: 'digbug', min: 10, max: 12, w: 3 }] },
+      { x: 38, y: 2, w: 12, h: 9, count: 3, pool: [{ sp: 'arc_marauder', min: 9, max: 11, w: 2 }, { sp: 'glassthorn', min: 9, max: 11, w: 2 }, { sp: 'voltrunner', min: 9, max: 11, w: 3 }] },
+      { x: 38, y: 19, w: 12, h: 9, count: 3, pool: [{ sp: 'storm_cur', min: 9, max: 11, w: 2 }, { sp: 'thunder_owl', min: 10, max: 11, w: 1 }, { sp: 'digbug', min: 9, max: 11, w: 3 }] },
     ],
     search: [
       { id: 's_sr1', x: 8, y: 4, kind: 'crate', loot: { item: 'big_repair', n: 1 } },
@@ -211,7 +239,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { id: 's_sr3', x: 46, y: 25, kind: 'crate', loot: { credits: 300 } },
       { id: 's_sr4', x: 41, y: 4, kind: 'scrap', loot: { item: 'revive_spark', n: 1 } },
     ],
-    boss: { id: 'rust_tyrant', name: 'The Rust Tyrant', x: 32, y: 14, team: [{ sp: 'scrap_knight', lv: 11 }, { sp: 'steel_boar', lv: 12 }], hello: 'A feral war-frame blocks the bridge. Its core is screaming.', flag: 'tyrant_down' },
+    boss: { id: 'rust_tyrant', name: 'The Rust Tyrant', x: 32, y: 14, team: [{ sp: 'scrap_knight', lv: 10 }, { sp: 'steel_boar', lv: 11 }], hello: 'A feral war-frame blocks the bridge. Its core is screaming.', flag: 'tyrant_down' },
     start: [2, 14],
   },
 
@@ -250,7 +278,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { id: 'yuna', name: 'Yuna', role: 'Elementalist', x: 18, y: 23, look: L('#4a2a2a', '#7fd6ff', 'hood') },
     ],
     collectors: [
-      { id: 'c_ivo', name: 'Ivo Crane', title: 'Circuit Hopeful', x: 31, y: 19, sight: 0, team: [{ sp: 'conduit_pup', lv: 12 }, { sp: 'iron_jack', lv: 12 }], hello: 'Warm-up match before the Circuit?', lose: 'You’re ready. I’m not.', reward: 400, look: L('#3a3a4a', '#ffb000', 'cap') },
+      { id: 'c_ivo', name: 'Ivo Crane', title: 'Circuit Hopeful', x: 31, y: 19, sight: 0, team: [{ sp: 'conduit_pup', lv: 10 }, { sp: 'iron_jack', lv: 11 }], hello: 'Warm-up match before the Circuit?', lose: 'You’re ready. I’m not.', reward: 400, look: L('#3a3a4a', '#ffb000', 'cap') },
     ],
     spawns: [],
     search: [],

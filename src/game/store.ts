@@ -26,6 +26,7 @@ export interface SaveData {
   quests: Record<string, QuestState>;
   dex: Record<string, 'seen' | 'caught'>;
   time: number;
+  tracked?: string;   // quest followed in the HUD
 }
 
 export interface DialogPage { who: string; text: string; look?: string }
@@ -44,7 +45,7 @@ export type Overlay =
   | { kind: 'shop'; premium: boolean }
   | { kind: 'storage' }
   | { kind: 'tournament'; id: string }
-  | { kind: 'card'; species: string; mecha?: Mecha }
+  | { kind: 'card'; species: string; mecha?: Mecha; pick?: boolean }
   | { kind: 'settings' };
 
 export interface BattleCtx {
@@ -104,23 +105,23 @@ export function loadGame(): boolean {
     if (!raw) return false;
     const s = JSON.parse(raw) as SaveData;
     if (s.v !== 2) return false;
+    if (s.party.length) { s.flags.has_starter = true; s.flags.met_bram = true; }   // saves from before the workshop intro
     G.save = s;
     return true;
   } catch { return false; }
 }
 export function wipeSave() { localStorage.removeItem(KEY); }
 
-export function newGame(name: string, starter: string) {
-  const m = makeMecha(starter, 5);
+/** A new game starts inside Uncle Bram's workshop with no mecha yet: you pick one there. */
+export function newGame(name: string) {
   G.save = {
     v: 2, name: name || 'Operator', credits: 200,
-    party: [m], storage: [],
+    party: [], storage: [],
     bag: { repair_kit: 3, battery: 1 },
-    zone: 'ironhaven', x: 5, y: 10,
-    respawn: { zone: 'ironhaven', x: 5, y: 10 },
-    flags: {}, quests: {}, dex: { [starter]: 'caught' }, time: 0,
+    zone: 'workshop', x: 7, y: 8,
+    respawn: { zone: 'ironhaven', x: 13, y: 10 },
+    flags: {}, quests: {}, dex: {}, time: 0,
   };
-  startQuest('q_fields', true);
   saveGame();
 }
 
@@ -221,14 +222,20 @@ export function turnInQuest(id: string) {
   return true;
 }
 
+/** The quest the HUD follows: the one you picked in the Quests menu, else the main quest. */
 export function trackedQuest() {
   const s = G.save;
   if (!s) return null;
-  const ids = Object.keys(s.quests).filter(id => s.quests[id].s !== 'done');
-  ids.sort((a, b) => Number(QUESTS[b].main) - Number(QUESTS[a].main));
-  const id = ids[0];
+  const open = (id?: string) => !!id && !!s.quests[id] && s.quests[id].s !== 'done' && !!QUESTS[id];
+  let id = open(s.tracked) ? s.tracked : undefined;
+  if (!id) {
+    const ids = Object.keys(s.quests).filter(open);
+    ids.sort((a, b) => Number(QUESTS[b].main) - Number(QUESTS[a].main));
+    id = ids[0];
+  }
   return id ? { q: QUESTS[id], st: s.quests[id] } : null;
 }
+export function trackQuest(id: string) { S().tracked = id; saveGame(); emit(); }
 
 // ---------- dialog helpers ----------
 export function say(pages: DialogPage[], opts: Partial<DialogState> = {}) {

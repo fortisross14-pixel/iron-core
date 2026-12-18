@@ -40,14 +40,14 @@ export const TYPE_INFO: Record<MechaType, TypeInfo> = {
  * 1.6 = super effective. 0.6 = resisted.
  */
 export const TYPE_CHART: Record<MechaType, Partial<Record<MechaType, number>>> = {
-  fire:      { bio: 1.6, ice: 1.6, steel: 1.4, water: 0.6, earth: 0.6 },
-  water:     { fire: 1.6, earth: 1.4, lightning: 0.6, bio: 0.6 },
-  lightning: { water: 1.6, steel: 1.4, mental: 1.6, earth: 0.6, bio: 0.6 },
-  ice:       { bio: 1.6, earth: 1.6, fire: 0.6, lightning: 0.6 },
-  earth:     { lightning: 1.6, fire: 1.6, steel: 1.4, water: 0.6 },
-  bio:       { water: 1.6, mental: 1.6, fire: 0.6, ice: 0.6, lightning: 0.6, steel: 0.6 },
-  steel:     { ice: 1.6, bio: 1.4, fire: 0.6, lightning: 0.6 },
-  mental:    { steel: 0.6, bio: 0.6, lightning: 0.6 },
+  fire:      { bio: 1.4, ice: 1.4, steel: 1.2, water: 0.75, earth: 0.75 },
+  water:     { fire: 1.4, earth: 1.2, lightning: 0.75, bio: 0.75 },
+  lightning: { water: 1.4, steel: 1.2, mental: 1.4, earth: 0.75, bio: 0.75 },
+  ice:       { bio: 1.4, earth: 1.4, fire: 0.75, lightning: 0.75 },
+  earth:     { lightning: 1.4, fire: 1.4, steel: 1.2, water: 0.75 },
+  bio:       { water: 1.4, mental: 1.4, fire: 0.75, ice: 0.75, lightning: 0.75, steel: 0.75 },
+  steel:     { ice: 1.4, bio: 1.2, fire: 0.75, lightning: 0.75 },
+  mental:    { steel: 0.75, bio: 0.75, lightning: 0.75 },
 };
 
 export function getEffectiveness(atk: MechaType, def: MechaType): number {
@@ -55,8 +55,8 @@ export function getEffectiveness(atk: MechaType, def: MechaType): number {
 }
 
 export function effectivenessLabel(mult: number): string | null {
-  if (mult >= 1.5) return 'SUPER EFFECTIVE';
-  if (mult >= 1.2) return 'EFFECTIVE';
-  if (mult <= 0.7) return 'RESISTED';
+  if (mult >= 1.35) return 'SUPER EFFECTIVE';
+  if (mult >= 1.15) return 'EFFECTIVE';
+  if (mult <= 0.8) return 'RESISTED';
   return null;
 }

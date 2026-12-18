@@ -2,6 +2,7 @@ import { artUrl, mechaSvg, cardSvg, personSvg, svgUrl, TYPE_COLOR } from '../eng
 import { ZONE_LIST, type Look } from '../data/world';
 import { TOURNAMENTS } from '../data/tournaments';
 import { MODELS } from '../data/models';
+import { usePortrait } from '../world3d/portrait';
 
 export const PLAYER_LOOK: Look = { coat: '#3b2a20', accent: '#ffb000', hat: 'goggles' };
 
@@ -33,7 +34,10 @@ export function MechaArt({ sp, kind = 'sprite', className, style, hidden }: { sp
 }
 
 export function PersonArt({ id, className }: { id: string; className?: string }) {
-  return <img className={className} src={personSrc(id)} alt="" draggable={false} />;
+  // drawn portrait art wins; otherwise a bust rendered from the character's 3D model
+  const drawn = artUrl(`characters/${id}`);
+  const shot = usePortrait(drawn ? '' : id);
+  return <img className={className} src={drawn ?? shot ?? personSrc(id)} alt="" draggable={false} />;
 }
 
 export function TypeBadge({ type }: { type: keyof typeof TYPE_COLOR }) {

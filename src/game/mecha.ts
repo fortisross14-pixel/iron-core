@@ -11,6 +11,8 @@ export interface Mecha {
   energy: number;
   moves: string[];
   status?: { id: StatusId; turns: number } | null;
+  /** fitted energy disk (item id) */
+  disk?: string;
 }
 
 export const MAX_ENERGY = 100;

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { currentObjective } from '../game/objective';
 import { W, update, walkTo, onInteract, onEncounter, doorAt, paused } from './runtime';
 import { render, pick, type View } from './draw';
 import { interact, startWild, startCollector, startBoss } from '../game/story';
@@ -54,12 +55,16 @@ export function WorldView() {
     const wheel = (ev: WheelEvent) => { if (w3) { w3.zoom = Math.min(1.5, Math.max(0.6, w3.zoom + Math.sign(ev.deltaY) * 0.08)); ev.preventDefault(); } };
     c3.addEventListener('wheel', wheel, { passive: false });
 
-    let raf = 0, last = performance.now();
+    let raf = 0, last = performance.now(), objT = 0;
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       update(dt);
-      if (w3) { w3.frame(dt); w3.drawLabels(ui); }
+      if (w3) {
+        objT -= dt;
+        if (objT <= 0) { objT = 0.25; w3.objective = currentObjective(); }
+        w3.frame(dt); w3.drawLabels(ui);
+      }
       else if (g2) render(g2, v, dt);
       raf = requestAnimationFrame(loop);
     };

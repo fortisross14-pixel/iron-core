@@ -2,7 +2,7 @@
  * Live world: player, wild mechas, people, loot. Positions are in tiles
  * (tile x,y has its center at x+0.5, y+0.5).
  */
-import { ZONES, type ZoneId, type NpcDef, type CollectorDef, type SearchDef, type BossDef, type SpawnDef } from '../data/world';
+import { ZONES, type ZoneDef, type ZoneId, type NpcDef, type CollectorDef, type SearchDef, type BossDef, type SpawnDef } from '../data/world';
 import { buildMap, findPath, nearestFree, rng, doorOf, type ZoneMap } from './mapgen';
 import { G, S, saveGame, emit } from '../game/store';
 import { sfx, setAmbient } from '../engine/audio';
@@ -15,7 +15,9 @@ export type Ent =
   | { id: string; kind: 'boss'; x: number; y: number; def: BossDef; noticed: number }
   | { id: string; kind: 'search'; x: number; y: number; def: SearchDef }
   | { id: string; kind: 'wild'; x: number; y: number; sp: string; lv: number; spawn: SpawnDef; path: [number, number][]; wait: number; calm: number; aggro: boolean; face: number }
-  | { id: string; kind: 'loot'; x: number; y: number; item?: ItemId; credits?: number; t: number };
+  | { id: string; kind: 'loot'; x: number; y: number; item?: ItemId; credits?: number; t: number }
+  | { id: string; kind: 'pedestal'; x: number; y: number; sp: string }
+  | { id: string; kind: 'station'; x: number; y: number; def: NonNullable<ZoneDef['stations']>[number] };
 
 export interface Player {
   x: number; y: number;
@@ -97,11 +99,13 @@ export function enterZone(zone: ZoneId, tx: number, ty: number) {
   for (const c of def.collectors) if (s.flags['col_' + c.id]) ents.push({ id: c.id, kind: 'collector', x: c.x + 0.5, y: c.y + 0.5, def: c, noticed: -1, path: [] });
   if (def.boss && !s.flags[def.boss.flag]) ents.push({ id: def.boss.id, kind: 'boss', x: def.boss.x + 0.5, y: def.boss.y + 0.5, def: def.boss, noticed: 0 });
   for (const se of def.search) if (!s.flags['srch_' + se.id]) ents.push({ id: se.id, kind: 'search', x: se.x + 0.5, y: se.y + 0.5, def: se });
+  if (!s.party.length) for (const pd of def.pedestals ?? []) ents.push({ id: 'ped_' + pd.sp, kind: 'pedestal', x: pd.x + 0.5, y: pd.y + 0.5, sp: pd.sp });
+  for (const st of def.stations ?? []) ents.push({ id: st.id, kind: 'station', x: st.x + 0.5, y: st.y + 0.5, def: st });
   W.ents = ents;
   for (const sp of def.spawns) for (let i = 0; i < sp.count; i++) { const e = spawnWild(sp); if (e) W.ents.push(e); }
   if (def.kind === 'town') s.respawn = { zone, x: def.start[0], y: def.start[1] };
   G.banner = { title: def.name, sub: def.subtitle, t: Date.now() };
-  setAmbient(def.kind === 'town' ? 'town' : 'wild');
+  setAmbient(def.kind === 'wild' ? 'wild' : 'town');
   saveGame();
   emit();
 }
@@ -206,7 +210,8 @@ export function update(dt: number) {
     if (ptx >= ex.x && ptx < ex.x + ex.w && pty >= ex.y && pty < ex.y + ex.h) {
       if (ex.requires && !S().flags[ex.requires]) {
         // bounce back and let the gate keeper speak
-        p.path = []; p.x += ex.x === 0 ? 1 : -1;
+        p.path = [];
+        if (ex.x === 0) p.x += 1; else if (ex.x + ex.w >= map.w) p.x -= 1; else if (ex.y + ex.h >= map.h) p.y = ex.y - 0.5; else p.y += 1;
         const npc = W.ents.find(e => e.id === ex.blockedNpc);
         if (npc) interactCb(npc, null);
         return;

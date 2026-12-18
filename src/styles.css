@@ -290,3 +290,14 @@ button:disabled { cursor: default; opacity: 0.4; }
   .hud-btn { width: 54px; height: 54px; }
   .move { min-height: 50px; padding: 7px 8px; }
 }
+
+.move .cost.short { color: #ff6a5a; }
+.plate-en { color: #7fd6ff; font-weight: 700; }
+.plate-regen { opacity: .55; font-size: .85em; }
+
+.qrow[role=button] { cursor: pointer; }
+.qrow.tracked { border-color: #ffb000; box-shadow: inset 3px 0 0 #ffb000; }
+.qtrack { margin-left: auto; font-size: .75rem; color: #9a9080; white-space: nowrap; }
+.qtrack.on { color: #ffb000; font-weight: 700; }
+.card-pick { display: flex; gap: .5rem; flex-wrap: wrap; }
+.tracker-hint { grid-column: 2; font-size: .62rem; opacity: .45; }

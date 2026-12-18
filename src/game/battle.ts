@@ -43,21 +43,32 @@ export interface Battle {
   over: null | 'win' | 'lose' | 'run' | 'capture';
   needSwitch: boolean;   // player active fainted, must pick
   buffs: Record<string, number>; // uid -> defUp turns
+  heals: Record<string, number>; // uid -> heal moves used this fight
   captured?: Mecha;
   canRun: boolean;
 }
 
 export function createBattle(kind: BattleKind, title: string, party: Mecha[], enemies: Mecha[]): Battle {
   const pi = Math.max(0, party.findIndex(alive));
-  enemies.forEach(e => { e.energy = MAX_ENERGY; });
+  // energy is a per-fight resource: everyone starts at START_ENERGY and builds up slowly
+  for (const m of [...party, ...enemies]) m.energy = START_ENERGY;
   return {
     kind, title, party, enemies, pi, ei: 0,
-    participants: new Set([party[pi].uid]), turn: 1, over: null, needSwitch: false, buffs: {},
+    participants: new Set([party[pi].uid]), turn: 1, over: null, needSwitch: false, buffs: {}, heals: {},
     canRun: kind === 'wild',
   };
 }
 
 const rnd = Math.random;
+export const START_ENERGY = 60;
+export const ENERGY_REGEN = 8;
+/** energy a mecha gets back each turn: base plus its fitted disk */
+export const regenOf = (m: Mecha) => ENERGY_REGEN + ((m.disk && ITEMS[m.disk as ItemId]?.regen) || 0);
+export const MAX_HEALS = 2;
+/** Can this mecha still use this move (energy, heal limit)? */
+export function canUse(b: Battle, m: Mecha, mv: Move) {
+  return mv.cost <= m.energy && !(mv.healPct && (b.heals[m.uid] ?? 0) >= MAX_HEALS);
+}
 export const activeP = (b: Battle) => b.party[b.pi];
 export const activeE = (b: Battle) => b.enemies[b.ei];
 
@@ -71,7 +82,7 @@ export function damageFor(att: Mecha, def: Mecha, mv: Move, b?: Battle) {
   if (def.status?.id === 'shred') defense *= 0.7;
   if (b && b.buffs[def.uid] > 0) defense *= 1.5;
   defense *= 1 - (mv.pierce ?? 0);
-  const ratio = Math.pow(a.atk / Math.max(1, defense), 0.7);
+  const ratio = Math.pow(a.atk / Math.max(1, defense), 0.55);
   const atkType = species(att).type;
   const eff = mv.type === 'physical' ? 1 : getEffectiveness(mv.type, species(def).type);
   const stab = mv.type === atkType ? 1.2 : 1;
@@ -82,15 +93,15 @@ export function damageFor(att: Mecha, def: Mecha, mv: Move, b?: Battle) {
 /** Enemy AI: best expected damage it can afford, heal when low, some randomness. */
 export function chooseEnemyMove(b: Battle): string {
   const e = activeE(b), p = activeP(b);
-  const usable = e.moves.map(id => MOVES[id]).filter(mv => mv && mv.cost <= e.energy);
+  const usable = e.moves.map(id => MOVES[id]).filter(mv => mv && canUse(b, e, mv));
   const hpFrac = e.hp / maxHp(e);
   let best = 'strike', bestScore = -1;
   for (const mv of usable) {
     let score: number;
-    if (mv.healPct) score = hpFrac < 0.4 ? 999 : -1;
+    if (mv.healPct) score = hpFrac < 0.35 && rnd() < 0.6 ? 999 : -1;
     else if (mv.defUp) score = (b.buffs[e.uid] ?? 0) > 0 ? -1 : (hpFrac > 0.6 ? 12 : 4);
     else score = damageFor(e, p, mv).base * mv.accuracy;
-    score *= 0.8 + rnd() * 0.4;
+    score *= b.kind === 'wild' ? 0.4 + rnd() * 1.2 : 0.8 + rnd() * 0.4;   // wild mechas fight on instinct
     if (score > bestScore) { bestScore = score; best = mv.id; }
   }
   return best;
@@ -107,7 +118,8 @@ function applyMove(b: Battle, side: Side, moveId: string, ev: BattleEvent[]) {
     ev.push({ t: 'status', side, status: null });
     return;
   }
-  const mv = MOVES[moveId] && MOVES[moveId].cost <= user.energy ? MOVES[moveId] : MOVES.strike;
+  const mv = MOVES[moveId] && canUse(b, user, MOVES[moveId]) ? MOVES[moveId] : MOVES.strike;
+  if (mv.healPct) b.heals[user.uid] = (b.heals[user.uid] ?? 0) + 1;
   user.energy = Math.max(0, user.energy - mv.cost);
   ev.push({ t: 'use', side, move: mv.id });
   ev.push({ t: 'energy', side, energy: user.energy });
@@ -145,7 +157,7 @@ function endOfTurn(b: Battle, ev: BattleEvent[]) {
   for (const side of ['p', 'e'] as Side[]) {
     const m = side === 'p' ? activeP(b) : activeE(b);
     if (!alive(m)) continue;
-    m.energy = Math.min(MAX_ENERGY, m.energy + 12);
+    m.energy = Math.min(MAX_ENERGY, m.energy + regenOf(m));
     ev.push({ t: 'energy', side, energy: m.energy });
     if (m.status && (m.status.id === 'burn' || m.status.id === 'poison')) {
       const dmg = Math.max(1, Math.round(maxHp(m) * 0.07));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { G, S, emit, useGame } from '../game/store';
-import { runTurn, forcedSwitch, activeE, activeP, captureChance, damageFor, type BattleEvent, type Action } from '../game/battle';
+import { runTurn, forcedSwitch, activeE, activeP, captureChance, damageFor, canUse, MAX_HEALS, regenOf, type BattleEvent, type Action } from '../game/battle';
 import { maxHp, mechaName, species, alive, MAX_ENERGY, type Mecha } from '../game/mecha';
 import { MOVES, STATUS_INFO } from '../data/moves';
 import { ITEMS, type ItemId } from '../data/items';
@@ -212,7 +212,8 @@ export function BattleScreen() {
             <div className="moves">
               {p.moves.map(id => {
                 const mv = MOVES[id];
-                const can = mv.cost <= p.energy;
+                const can = canUse(b, p, mv);
+                const healsLeft = mv.healPct ? MAX_HEALS - (b.heals[p.uid] ?? 0) : 0;
                 const eff = mv.type === 'physical' || !mv.power ? 1 : getEffectiveness(mv.type, eType);
                 const est = mv.power ? Math.round(damageFor(p, e, mv, b).base) : 0;
                 const col = mv.type === 'physical' ? '#8a8378' : TYPE_COLOR[mv.type];
@@ -220,11 +221,11 @@ export function BattleScreen() {
                   <button key={id} className="move" disabled={busy || !can} onClick={() => act({ kind: 'move', move: id })} style={{ borderColor: col, ['--c' as any]: col }}>
                     <span className="move-name">{mv.name}</span>
                     <span className="move-meta">
-                      {mv.power ? <span>~{est}</span> : <span>{mv.healPct ? 'HEAL' : 'BUFF'}</span>}
-                      {eff >= 1.5 && <span className="eff up">▲▲</span>}
-                      {eff > 1 && eff < 1.5 && <span className="eff up">▲</span>}
+                      {mv.power ? <span>~{est}</span> : <span>{mv.healPct ? `HEAL ×${healsLeft}` : 'BUFF'}</span>}
+                      {eff >= 1.35 && <span className="eff up">▲▲</span>}
+                      {eff > 1 && eff < 1.35 && <span className="eff up">▲</span>}
                       {eff < 1 && <span className="eff down">▼</span>}
-                      <span className="cost">{mv.cost ? `ϟ${mv.cost}` : 'free'}</span>
+                      <span className={`cost ${mv.cost > p.energy ? 'short' : ''}`}>{mv.cost ? `ϟ${mv.cost}` : 'free'}</span>
                     </span>
                   </button>
                 );
@@ -238,7 +239,7 @@ export function BattleScreen() {
             </div>
           </>
         ) : panel === 'bag' ? (
-          <SubList onBack={() => setPanel('moves')} items={(Object.keys(bag) as ItemId[]).filter(k => (bag[k] ?? 0) > 0 && !ITEMS[k].capture).map(k => ({
+          <SubList onBack={() => setPanel('moves')} items={(Object.keys(bag) as ItemId[]).filter(k => (bag[k] ?? 0) > 0 && !ITEMS[k].capture && !ITEMS[k].regen).map(k => ({
             key: k, label: `${ITEMS[k].name} ×${bag[k]}`, sub: ITEMS[k].desc, color: ITEMS[k].color,
             disabled: busy || (ITEMS[k].revive ? !b.party.some(m => !alive(m)) : false),
             run: () => {
@@ -282,7 +283,7 @@ function Plate({ d, side }: { d: Disp; side: Side }) {
       </div>
       <div className="bar"><div className="bar-fill" style={{ width: `${frac * 100}%`, background: col }} /></div>
       <div className="bar thin"><div className="bar-fill" style={{ width: `${(d.energy / MAX_ENERGY) * 100}%`, background: '#7fd6ff' }} /></div>
-      {side === 'p' && <div className="plate-hp">{Math.max(0, Math.round(d.hp))} / {d.max} · ϟ{Math.round(d.energy)}</div>}
+      <div className="plate-hp">{side === 'p' ? `${Math.max(0, Math.round(d.hp))} / ${d.max} HP · ` : ''}<span className="plate-en">ϟ {Math.round(d.energy)}</span>{side === 'p' ? <span className="plate-regen"> +{regenOf(d.m)}/turn</span> : null}</div>
     </div>
   );
 }

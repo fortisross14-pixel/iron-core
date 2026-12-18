@@ -17,6 +17,7 @@ import { MODELS } from '../data/models';
 import { ITEMS } from '../data/items';
 import { G } from '../game/store';
 import { npcMarker } from '../game/story';
+import type { Objective } from '../game/objective';
 import type { BuildingDef, Look } from '../data/world';
 import { TYPE_COLOR } from '../engine/assets';
 
@@ -67,6 +68,9 @@ export class World3D {
   private raycaster = new THREE.Raycaster();
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private glbBuildings: BuildingDef[] = [];
+  /** where the followed quest wants you to go (set by WorldView) */
+  objective: Objective | null = null;
+  private beacon = new THREE.Group();
   w = 1; h = 1; dpr = 1;
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
@@ -94,6 +98,15 @@ export class World3D {
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 32), new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, depthWrite: false, toneMapped: false }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.visible = false;
     this.scene.add(this.ring);
+    // objective beacon: a soft column of light with a ring on the ground
+    const colMat = new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 9, 16, 1, true), colMat);
+    col.position.y = 4.5;
+    const gr = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
+    gr.rotation.x = -Math.PI / 2; gr.position.y = 0.05;
+    this.beacon.add(col, gr);
+    this.beacon.visible = false;
+    this.scene.add(this.beacon);
     this.makeParticles();
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -125,10 +138,10 @@ export class World3D {
     this.views.clear();
     this.buildingRoots = []; this.exits = []; this.lightSpots = []; this.smokeSources = []; this.glbBuildings = [];
     const def = map.def;
-    const wild = def.kind === 'wild';
-    this.scene.fog = new THREE.FogExp2(0x07060a, wild ? 0.035 : 0.024);
-    this.hemi.intensity = wild ? 0.5 : 0.55;
-    this.moon.intensity = wild ? 1.0 : 1.15;
+    const wild = def.kind === 'wild', inside = def.kind === 'interior';
+    this.scene.fog = new THREE.FogExp2(0x07060a, wild ? 0.035 : inside ? 0.01 : 0.024);
+    this.hemi.intensity = wild ? 0.5 : inside ? 0.9 : 0.55;
+    this.moon.intensity = wild ? 1.0 : inside ? 0.45 : 1.15;
     this.moon.color.set(wild ? 0x7f8fb8 : 0x9fa8c8);
 
     // ground
@@ -166,6 +179,7 @@ export class World3D {
     // props: placeholders merged per material (few draw calls); real models instanced
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
     for (const p of map.props) {
+      if (inside && p.border && p.y >= map.h - 2) continue;   // cut-away front wall so you can see in
       const key = `models/props/${p.kind}`;
       const pos = new THREE.Vector3(p.x + 0.5, 0, p.y + 0.5);
       if (hasModel(key)) {
@@ -225,6 +239,8 @@ export class World3D {
       case 'wild': return { key: `models/mechas/${e.sp}`, h: 1.15 * mechaScale(e.sp), build: () => makeMecha(e.sp) };
       case 'search': { const k = e.def.kind === 'crate' ? 'crate_loot' : 'scrap_loot'; return { key: `models/props/${k}`, h: PROP_HEIGHT[k], build: () => makeProp(k) }; }
       case 'loot': return { key: '', h: 0.4, build: () => makeLoot(e.item ? parseInt(ITEMS[e.item].color.slice(1), 16) : 0xffd24a) };
+      case 'pedestal': return { key: `models/mechas/${e.sp}`, h: 1.2 * mechaScale(e.sp), build: () => makeMecha(e.sp) };
+      case 'station': return { key: 'models/props/crate', h: 1.1, build: () => makeProp('crate') };
     }
   }
 
@@ -314,7 +330,17 @@ export class World3D {
 
     for (const e of W.ents) {
       let v = this.views.get(e.id);
-      if (!v) { const k = this.keyOf(e); v = this.makeView(e.id, k.key, k.h, k.build, e.x, e.y); }
+      if (!v) {
+        const k = this.keyOf(e);
+        v = this.makeView(e.id, k.key, k.h, k.build, e.x, e.y);
+        if (e.kind === 'pedestal') {   // glowing plinth in the mecha's type color
+          const col = TYPE_HEX[MODELS[e.sp]?.type ?? 'steel'];
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x2a2420, metalness: 0.6, roughness: 0.5, emissive: col, emissiveIntensity: 0.12 }));
+          disc.position.y = 0.06; disc.receiveShadow = true;
+          v.holder.add(disc);
+          this.lightSpots.push({ p: new THREE.Vector3(e.x, 1.4, e.y + 0.6), color: col, intensity: 4, distance: 3.5 });
+        }
+      }
       v.seen = true;
       const dx = e.x - v.lastX, dz = e.y - v.lastZ;
       const moving = Math.hypot(dx, dz) > 0.002;
@@ -327,8 +353,10 @@ export class World3D {
       if (e.kind === 'loot') {
         v.holder.position.y = 0.1 + Math.abs(Math.sin(this.time * 3 + v.phase)) * 0.2;
         v.holder.rotation.y += dt * 2;
-      } else if (e.kind === 'search') {
+      } else if (e.kind === 'search' || e.kind === 'station') {
         v.holder.rotation.y = 0;
+      } else if (e.kind === 'pedestal') {
+        this.animate(v, dt, false, 0);
       } else this.animate(v, dt, moving, face);
       v.lastX = e.x; v.lastZ = e.y;
       // collectors show their lead mecha next to them
@@ -418,11 +446,22 @@ export class World3D {
     if (!this.map) return;
     this.syncEntities(dt);
     this.updateLights(dt);
+    const ob = this.objective;
+    const near = ob ? Math.hypot(ob.x - W.player.x, ob.y - W.player.y) : 0;
+    this.beacon.visible = !!ob && near > 1.6;
+    if (ob) {
+      this.beacon.position.set(ob.x, 0, ob.y);
+      const k = 0.85 + Math.sin(this.time * 3) * 0.15;
+      this.beacon.children[1].scale.setScalar(k);
+      const fade = Math.min(1, Math.max(0, (near - 4) / 6));
+      ((this.beacon.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.14 + Math.sin(this.time * 2) * 0.04) * fade;
+    }
     this.updateParticles(dt);
     for (const ex of this.exits) {
       const m = ex.mesh.material as THREE.MeshBasicMaterial;
-      m.color.set(ex.locked() ? 0xff3020 : 0xffa040);
-      m.opacity = 0.25 + 0.2 * Math.sin(this.time * 3);
+      const locked = ex.locked();
+      m.color.set(locked ? 0x6a1a10 : 0xffa040);
+      m.opacity = locked ? 0.25 : 0.25 + 0.2 * Math.sin(this.time * 3);
     }
     if (W.marker) {
       this.ring.visible = true;
@@ -434,7 +473,7 @@ export class World3D {
 
     // camera: Diablo angle, smooth follow, shake
     const p = W.player;
-    const dist = (this.w < this.h ? 21 : 17) * this.zoom;
+    const dist = (this.w < this.h ? 21 : 17) * this.zoom * (this.map?.def.kind === 'interior' ? 0.72 : 1);
     const target = new THREE.Vector3(p.x, 0.8, p.y);
     const want = new THREE.Vector3(p.x, dist * 0.82, p.y + dist * 0.6);
     if (this.camPos.lengthSq() === 0) { this.camPos.copy(want); this.camLook.copy(target); }
@@ -510,6 +549,13 @@ export class World3D {
       } else if (e.kind === 'boss') {
         const s = this.toScreen(e.x, 3.0, e.y);
         nameTag(g, e.def.name, s.x, s.y, ts * 1.2, '#ff5a3a');
+      } else if (e.kind === 'pedestal') {
+        const sp = MODELS[e.sp];
+        const s = this.toScreen(e.x, 1.6 * mechaScale(e.sp), e.y);
+        nameTag(g, sp?.surname ?? e.sp, s.x, s.y, ts * 0.95, TYPE_COLOR[sp?.type ?? 'steel']);
+      } else if (e.kind === 'station') {
+        const s = this.toScreen(e.x, 1.5, e.y);
+        nameTag(g, e.def.label, s.x, s.y, ts * 0.85, '#ffd890');
       } else if (e.kind === 'wild') {
         const sp = MODELS[e.sp];
         const s = this.toScreen(e.x, 1.35 * mechaScale(e.sp), e.y);
@@ -519,6 +565,45 @@ export class World3D {
     for (const b of this.glbBuildings) {
       const s = this.toScreen(b.x + b.w / 2, 3.2, b.y + b.h);
       nameTag(g, b.label, s.x, s.y, ts, '#ffd890');
+    }
+    this.drawObjective(g, ts);
+    g.restore();
+  }
+
+  /** Diamond over the objective, or an arrow at the screen edge pointing to it. */
+  private drawObjective(g: CanvasRenderingContext2D, ts: number) {
+    const ob = this.objective;
+    if (!ob || !this.beacon.visible) return;
+    const s = this.toScreen(ob.x, 1.2, ob.y);
+    const m = 34;
+    const onScreen = !s.behind && s.x > m && s.x < this.w - m && s.y > m + 60 && s.y < this.h - m - 70;
+    g.save();
+    g.font = `700 ${Math.round(ts * 0.3)}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    if (onScreen) {
+      const y = s.y - 18 + Math.sin(this.time * 4) * 4;
+      g.fillStyle = '#ffc24a'; g.strokeStyle = '#1a1208'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(s.x, y - 11); g.lineTo(s.x + 8, y); g.lineTo(s.x, y + 11); g.lineTo(s.x - 8, y); g.closePath(); g.stroke(); g.fill();
+      g.strokeText(ob.label, s.x, y - 18); g.fillText(ob.label, s.x, y - 18);
+    } else {
+      // direction from the screen centre (flip when behind the camera)
+      let dx = s.x - this.w / 2, dy = s.y - this.h / 2;
+      if (s.behind) { dx = -dx; dy = -dy; }
+      const a = Math.atan2(dy, dx);
+      const hw = this.w / 2 - m - 10, hh = this.h / 2 - m - 40;
+      const k = Math.min(hw / Math.max(1e-3, Math.abs(Math.cos(a))), hh / Math.max(1e-3, Math.abs(Math.sin(a))));
+      const ax = this.w / 2 + Math.cos(a) * k, ay = this.h / 2 + 10 + Math.sin(a) * k;
+      const dist = Math.round(Math.hypot(ob.x - W.player.x, ob.y - W.player.y));
+      g.translate(ax, ay);
+      g.save(); g.rotate(a);
+      g.fillStyle = '#ffc24a'; g.strokeStyle = '#1a1208'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(16, 0); g.lineTo(-8, -11); g.lineTo(-3, 0); g.lineTo(-8, 11); g.closePath(); g.stroke(); g.fill();
+      g.restore();
+      const ly = Math.sin(a) > 0.3 ? -22 : 30;
+      const txt = `${ob.label} · ${dist} m`;
+      const tw = g.measureText(txt).width / 2 + 8;
+      const lx = Math.max(tw - ax, Math.min(this.w - tw - ax, 0));
+      g.strokeText(txt, lx, ly); g.fillText(txt, lx, ly);
     }
     g.restore();
   }

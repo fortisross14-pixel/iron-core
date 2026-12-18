@@ -46,35 +46,20 @@ export function IntroScreen() {
   );
 }
 
-const STARTERS = ['hearthling', 'tideling', 'sprouting'];
-
+/** Name your Operator, then wake up in Uncle Bram's workshop. */
 export function StarterScreen() {
-  const [pick, setPick] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const go = () => { sfx('click'); newGame(name.trim()); start(); };
   return (
     <div className="title starter">
       <div className="starter-head">
-        <div className="dialog-who">Uncle Bram</div>
-        <div className="intro-small">Pick one. It will grow with you.</div>
-      </div>
-      <div className="starter-row">
-        {STARTERS.map(id => {
-          const m = MODELS[id];
-          return (
-            <button key={id} className={`starter-card ${pick === id ? 'on' : ''}`} onClick={() => { sfx('click'); setPick(id); }}>
-              <MechaArt sp={id} kind="card" className="starter-img" />
-              <div className="starter-name">{m.surname}</div>
-              <TypeBadge type={m.type} />
-              <div className="muted small">{m.role}</div>
-            </button>
-          );
-        })}
+        <div className="dialog-who">Operator registry</div>
+        <div className="intro-small">What do they call you?</div>
       </div>
       <div className="starter-foot">
-        <input className="name-input" placeholder="Your name" maxLength={14} value={name} onChange={e => setName(e.target.value)} />
-        <button className="btn btn-primary big" disabled={!pick} onClick={() => { sfx('levelup'); newGame(name.trim(), pick!); start(); }}>
-          {pick ? `Take ${MODELS[pick].surname}` : 'Choose a mecha'}
-        </button>
+        <input className="name-input" placeholder="Your name" maxLength={14} value={name} autoFocus
+          onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') go(); }} />
+        <button className="btn btn-primary big" onClick={go}>Begin</button>
       </div>
     </div>
   );
