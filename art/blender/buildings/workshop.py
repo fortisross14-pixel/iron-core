@@ -11,7 +11,7 @@ for i in range(3):
     wedge((6.65,1.84,1.03),(0,y,3.54),(0,0,180),wall)
     box((6.87,2.1,.12),(0,y,3.62),(-29,0,0),roof)
     for k in range(-5,6):
-        box((.061,2.10,.079),(k*.664,y,3.704),(-29,0,0),steel)
+        box((.061,2.10,.079),(k*.664,y,3.704),(-29,0,0),steel,bevel=.015)
         box((.528,.095,.663),(k*.572,y-.924,3.573),mat=sky)
     for x in (-2.29,0,2.29):
         box((1.094,.105,.704),(x,y-.978,3.573),mat=iron)
@@ -65,3 +65,39 @@ for x in (-2.55,-1.24):
         a = i*pi/4
         box((.153,.299,.054),(x+.269*sin(a),-.173+.269*cos(a),4.044),(0,18,-45*i),steel)
     cyl(.14,.14,(x,-.173,4.061),mat=brass)
+
+# Stack catwalks with guard rails. Keep clear of the feed lines.
+for x,h in [(1.81,5.53),(2.63,4.94)]:
+    z = h-.78
+    box((.806,.826,.079),(x,1.54,z),mat=iron,bevel=.027)
+    for height in (.163,.324):
+        torus(.394,.021,(x,1.54,z+height),mat=brass)
+    for k in range(8):
+        a = k*pi/4+pi/8
+        cyl(.021,.343,(x+.394*sin(a),1.54+.394*cos(a),z+.17),mat=steel)
+for x in (-2.55,-1.24):
+    for r in (.261,.471):
+        torus(r,.025,(x,-.173,4.133),mat=iron)
+    for i in range(8):
+        a = i*pi/4
+        box((.028,.407,.029),(x+.265*sin(a),-.173+.265*cos(a),4.14),(0,0,-45*i),iron)
+# Diagonal door struts, locking hubs and guards.
+for s in (-1,1):
+    for k in (-1,1):
+        box((.109,.103,1.412),(s*.602,-2.726,1.28+k*.595),(0,s*k*34,0),rust,bevel=.021)
+        cyl(.186,.125,(s*.997,-2.752,1.28+k*1.152),(90,0,0),iron,sides=12)
+        cyl(.107,.154,(s*.997,-2.789,1.28+k*1.152),(90,0,0),brass)
+        for i in range(3):
+            ball(.043,(s*(.36+i*.236),-2.789,1.28+k*(.244+i*.349)),mat=steel)
+        for x in (1.654,2.827):
+            box((.119,.127,.651),(s*x,-2.643,1.629+k*.344),(0,s*k*24,0),iron)
+    for i in range(3):
+        y = -1.69+i*1.84
+        for k in (-1,1):
+            box((.135,.156,1.49),(s*3.405,y+.225,1.68),(k*48,0,0),rust,bevel=.021)
+            for j in (-1,1):
+                ball(.05,(s*3.47,y+.225+.492*j,1.68+k*j*.444),mat=brass)
+# Workshop pressure beacon.
+for z,r,h,m in [(4.13,.23,.144,iron),(4.25,.16,.12,brass),(4.39,.091,.21,steel),
+                (4.525,.184,.097,iron),(4.685,.137,.234,fire),(4.83,.169,.073,brass),(4.903,.086,.086,iron)]:
+    cyl(r,h,(0,-2.53,z),mat=m)
