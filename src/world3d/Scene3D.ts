@@ -53,6 +53,8 @@ export class World3D {
   private moon = new THREE.DirectionalLight(0x8fa0c8, 0.8);
   private hemi = new THREE.HemisphereLight(0x6a6a8a, 0x1a120a, 0.3);
   private torch = new THREE.PointLight(0xffb060, 14, 11, 1.6);
+  /** soft light from the camera's side so faces and fronts of characters read */
+  private fill = new THREE.DirectionalLight(0xffe6cc, 1.4);
   private pool: THREE.PointLight[] = [];
   private lightSpots: { p: THREE.Vector3; color: number; intensity: number; distance: number }[] = [];
   private buildingRoots: THREE.Object3D[] = [];
@@ -82,7 +84,7 @@ export class World3D {
     this.renderer.shadowMap.enabled = quality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(0x050407);
-    this.scene.add(this.zoneRoot, this.hemi, this.moon, this.moon.target, this.torch);
+    this.scene.add(this.zoneRoot, this.hemi, this.moon, this.moon.target, this.torch, this.fill, this.fill.target);
     const sm = quality === 'high' ? 2048 : 1024;
     this.moon.castShadow = true;
     this.moon.shadow.mapSize.set(sm, sm);
@@ -140,7 +142,7 @@ export class World3D {
     const def = map.def;
     const wild = def.kind === 'wild', inside = def.kind === 'interior';
     this.scene.fog = new THREE.FogExp2(0x07060a, wild ? 0.035 : inside ? 0.01 : 0.024);
-    this.hemi.intensity = wild ? 0.5 : inside ? 0.9 : 0.55;
+    this.hemi.intensity = wild ? 0.75 : inside ? 1.05 : 0.75;
     this.moon.intensity = wild ? 1.0 : inside ? 0.45 : 1.15;
     this.moon.color.set(wild ? 0x7f8fb8 : 0x9fa8c8);
 
@@ -247,6 +249,8 @@ export class World3D {
   private makeView(id: string, key: string, height: number, build: () => THREE.Group, x: number, z: number): View {
     const holder = new THREE.Group();
     const inner = build();
+    const lift = /characters|mechas/.test(key) || id === 'player';
+    if (lift) liftColors(inner);
     holder.add(inner);
     holder.position.set(x, 0, z);
     this.scene.add(holder);
@@ -256,6 +260,7 @@ export class World3D {
       instance(key, { height }).then(r => {
         if (!r || this.views.get(id) !== v) return;
         holder.remove(inner);
+        if (lift) liftColors(r.obj);
         holder.add(r.obj);
         v.inner = r.obj; v.rig = r.rig;
         if (r.mixer) {
@@ -488,6 +493,8 @@ export class World3D {
     this.camera.lookAt(this.camLook);
     this.moon.position.set(p.x - 8, 16, p.y + 6);
     this.moon.target.position.set(p.x, 0, p.y);
+    this.fill.position.copy(this.camera.position);
+    this.fill.target.position.set(p.x, 1, p.y);
 
     if (this.bloom.enabled) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
@@ -621,3 +628,24 @@ function makePropLight(kind: string): { color: number; y: number; x?: number; z?
 }
 
 export { TYPE_HEX };
+
+/** characters and mechas glow faintly in their own colours so they read at night */
+function liftColors(root: THREE.Object3D, amount = 0.4) {
+  root.traverse(o => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const out = list.map(m => {
+      const sm = m as THREE.MeshStandardMaterial;
+      if (!sm || !('emissive' in sm) || sm.userData.lifted) return m;
+      if (sm.emissive.getHex() !== 0 && sm.emissiveIntensity > 0.05) return m;   // already glows (eyes, cores)
+      const c = sm.clone();
+      c.emissive.copy(sm.color).multiplyScalar(amount);
+      c.emissiveIntensity = 1;
+      if (sm.map && !c.emissiveMap) c.emissiveMap = sm.map;
+      c.userData.lifted = true;
+      return c;
+    });
+    mesh.material = Array.isArray(mesh.material) ? out : out[0];
+  });
+}

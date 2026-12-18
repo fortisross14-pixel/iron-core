@@ -73,6 +73,7 @@ export class BattleStage {
     key.shadow.mapSize.set(1024, 1024);
     Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 });
     sc.add(key);
+    this.fill.position.set(-3, 4, 9); sc.add(this.fill);
     const rim = new THREE.DirectionalLight(0x6f9cff, 1.1); rim.position.set(5, 4, -6); sc.add(rim);
 
     // arena floor: a stone disc with a glowing ring, in the zone's ground colour
@@ -110,6 +111,7 @@ export class BattleStage {
     this.raf = requestAnimationFrame(loop);
   }
   private reduceShake: boolean;
+  private fill = new THREE.DirectionalLight(0xffe6cc, 0.9);
 
   resize() {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;

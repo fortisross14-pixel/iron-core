@@ -177,9 +177,9 @@ function checkFaints(b: Battle, ev: BattleEvent[]) {
   if (!alive(e) && !ev.some(x => x.t === 'faint' && x.side === 'e')) {
     ev.push({ t: 'faint', side: 'e' });
     // XP: participants full, bench 40%
-    const amount = xpYield(e, b.kind !== 'wild');
     for (const m of b.party) {
       if (!alive(m)) continue;
+      const amount = xpYield(e, b.kind !== 'wild', m);
       const share = b.participants.has(m.uid) ? amount : Math.round(amount * 0.4);
       const r = gainXp(m, share);
       ev.push({ t: 'xp', uid: m.uid, amount: share, levels: r.levels, level: m.level, learned: r.learned });

@@ -57,9 +57,18 @@ export function xpToNext(level: number) {
   return Math.round(14 * Math.pow(level, 1.55) + 10);
 }
 
-const RARITY_XP: Record<string, number> = { starter: 1, common: 1, uncommon: 1.25, rare: 1.6, epic: 2, legendary: 2.6, god: 3 };
-export function xpYield(defeated: Mecha, trained: boolean) {
-  return Math.round((8 + defeated.level * 7) * (RARITY_XP[species(defeated).rarity] ?? 1) * (trained ? 1.4 : 1));
+const RARITY_XP: Record<string, number> = { starter: 1, common: 1, uncommon: 1.05, rare: 1.15, epic: 1.25, legendary: 1.4, god: 1.5 };
+/**
+ * XP is measured against the receiver's own level, as a share of its next level:
+ * same level ≈ half a level (2 wins), 3+ below ≈ a fifth (4–5 wins),
+ * 2 above ≈ almost a full level, 3+ above = a full level. Trainers give a bit more.
+ */
+export function xpShare(levelDiff: number) {
+  return Math.max(0.05, Math.min(1, 0.5 * Math.pow(1.33, levelDiff)));
+}
+export function xpYield(defeated: Mecha, trained: boolean, receiver: Mecha) {
+  const frac = xpShare(defeated.level - receiver.level) * (RARITY_XP[species(defeated).rarity] ?? 1) * (trained ? 1.2 : 1);
+  return Math.max(1, Math.round(xpToNext(receiver.level) * frac));
 }
 
 /** Adds XP. Returns levels gained and any newly learned move ids. */
