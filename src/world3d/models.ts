@@ -11,6 +11,8 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { artUrl } from '../engine/assets';
 
+/** Max emissive strength for loaded models (Blender glow() defaults to 4). */
+const GLOW_CAP = 0.9;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<{ scene: THREE.Object3D; clips: THREE.AnimationClip[] } | null>>();
 
@@ -24,7 +26,17 @@ function load(key: string) {
       ? loader.loadAsync(url).then(g => {
           g.scene.traverse(o => {
             const m = o as THREE.Mesh;
-            if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
+            if (m.isMesh) {
+              m.castShadow = true; m.receiveShadow = true;
+              // keep glow readable: big emissive surfaces (windows, bands) would wash out the bloom
+              for (const mat of ([] as THREE.Material[]).concat(m.material)) {
+                const sm = mat as THREE.MeshStandardMaterial;
+                if (sm.emissive && sm.emissive.getHex() !== 0) {
+                  sm.emissiveIntensity = Math.min(sm.emissiveIntensity, GLOW_CAP);
+                  m.castShadow = false;
+                }
+              }
+            }
           });
           return { scene: g.scene, clips: g.animations };
         }).catch(e => { console.warn('model failed', key, e); return null; })
