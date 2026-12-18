@@ -1,0 +1,298 @@
+import { useState } from 'react';
+import { G, S, emit, useGame, saveGame, wipeSave, toast } from '../game/store';
+import { maxHp, mechaName, species, stats, xpToNext, MAX_ENERGY, alive, type Mecha } from '../game/mecha';
+import { MODEL_LIST, MODELS, RARITY_INFO } from '../data/models';
+import { MOVES } from '../data/moves';
+import { ITEMS, ITEM_LIST, type ItemId } from '../data/items';
+import { QUEST_LIST } from '../data/quests';
+import { TOURNAMENTS } from '../data/tournaments';
+import { MechaArt, PersonArt, TypeBadge } from './Art';
+import { TYPE_COLOR } from '../engine/assets';
+import { sfx, setAmbient } from '../engine/audio';
+import { runTournament } from '../game/story';
+import { TYPE_INFO } from '../data/types';
+
+const close = () => { sfx('click'); G.overlay = null; emit(); };
+
+function Sheet({ title, children, wide }: { title: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className="sheet-wrap" onClick={close}>
+      <div className={`sheet ${wide ? 'wide' : ''}`} onClick={e => e.stopPropagation()}>
+        <div className="sheet-head"><span>{title}</span><button className="icon-btn" onClick={close} aria-label="Close">✕</button></div>
+        <div className="sheet-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Overlay() {
+  const g = useGame();
+  const o = g.overlay;
+  if (!o) return null;
+  switch (o.kind) {
+    case 'team': return <TeamSheet />;
+    case 'bag': return <BagSheet />;
+    case 'dex': return <DexSheet />;
+    case 'quests': return <QuestSheet />;
+    case 'shop': return <ShopSheet premium={o.premium} />;
+    case 'storage': return <StorageSheet />;
+    case 'tournament': return <TournamentSheet id={o.id} />;
+    case 'card': return <CardSheet sp={o.species} m={o.mecha} />;
+    case 'settings': return <SettingsSheet />;
+  }
+}
+
+function MechaRow({ m, onClick, right }: { m: Mecha; onClick?: () => void; right?: React.ReactNode }) {
+  const sp = species(m);
+  const f = m.hp / maxHp(m);
+  return (
+    <div className="mrow" onClick={onClick} role={onClick ? 'button' : undefined}>
+      <MechaArt sp={m.species} className="mrow-img" />
+      <div className="mrow-main">
+        <div className="mrow-top"><b>{mechaName(m)}</b><span className="muted">LV {m.level}</span><TypeBadge type={sp.type} /></div>
+        <div className="bar"><div className="bar-fill" style={{ width: `${f * 100}%`, background: f > 0.5 ? '#7fd04b' : f > 0.2 ? '#ffd24a' : '#ff4a3a' }} /></div>
+        <div className="muted small">{m.hp}/{maxHp(m)} HP · XP {m.xp}/{xpToNext(m.level)}</div>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+function TeamSheet() {
+  const s = S();
+  return (
+    <Sheet title={`Team · ${s.party.length}/6`}>
+      <div className="muted small pad">The first mecha leads in battle and follows you.</div>
+      {s.party.map((m, i) => (
+        <MechaRow key={m.uid} m={m} onClick={() => { G.overlay = { kind: 'card', species: m.species, mecha: m }; emit(); }}
+          right={i > 0 ? <button className="btn small" onClick={e => { e.stopPropagation(); s.party.splice(i, 1); s.party.unshift(m); sfx('click'); saveGame(); emit(); }}>Lead</button> : <span className="lead-tag">LEAD</span>} />
+      ))}
+      {s.storage.length > 0 && <div className="muted small pad">+{s.storage.length} in storage (Uncle’s Workshop / Industrial hall).</div>}
+    </Sheet>
+  );
+}
+
+function BagSheet() {
+  const s = S();
+  const [use, setUse] = useState<ItemId | null>(null);
+  const items = (Object.keys(s.bag) as ItemId[]).filter(k => (s.bag[k] ?? 0) > 0);
+  if (use) {
+    const it = ITEMS[use];
+    return (
+      <Sheet title={`Use ${it.name}`}>
+        {s.party.map(m => {
+          const ok = it.revive ? !alive(m) : alive(m) && (it.energy ? m.energy < MAX_ENERGY : m.hp < maxHp(m));
+          return <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={!ok} onClick={() => {
+            s.bag[use] = (s.bag[use] ?? 0) - 1;
+            if (it.revive) m.hp = Math.round(maxHp(m) / 2);
+            if (it.heal) m.hp = Math.min(maxHp(m), m.hp + it.heal);
+            if (it.fullHeal) m.hp = maxHp(m);
+            if (it.energy) m.energy = Math.min(MAX_ENERGY, m.energy + it.energy);
+            sfx('heal'); saveGame(); setUse(null); emit();
+          }}>Use</button>} />;
+        })}
+        <button className="btn" onClick={() => setUse(null)}>Back</button>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet title="Bag">
+      {items.length === 0 && <div className="muted pad">Empty.</div>}
+      {items.map(k => {
+        const it = ITEMS[k];
+        const usable = !it.capture;
+        return (
+          <div key={k} className="irow">
+            <span className="item-icon" style={{ color: it.color }}>{it.icon}</span>
+            <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc}</span></div>
+            <span className="qty">×{s.bag[k]}</span>
+            {usable ? <button className="btn small" onClick={() => { sfx('click'); setUse(k); }}>Use</button> : <span className="muted small">in battle</span>}
+          </div>
+        );
+      })}
+    </Sheet>
+  );
+}
+
+function DexSheet() {
+  const s = S();
+  const caught = Object.values(s.dex).filter(v => v === 'caught').length;
+  const seen = Object.keys(s.dex).length;
+  return (
+    <Sheet title={`Dex · ${caught} owned · ${seen} seen`} wide>
+      <div className="dex-grid">
+        {MODEL_LIST.map(m => {
+          const st = s.dex[m.id];
+          return (
+            <button key={m.id} className={`dex-cell ${st ?? 'unknown'}`} disabled={!st} onClick={() => { sfx('open'); G.overlay = { kind: 'card', species: m.id }; emit(); }}
+              style={{ borderColor: st === 'caught' ? TYPE_COLOR[m.type] : undefined }}>
+              <MechaArt sp={m.id} className="dex-img" hidden={!st} />
+              <span className="dex-no">#{String(m.dexNo).padStart(3, '0')}</span>
+              <span className="dex-name">{st ? m.surname : '???'}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Sheet>
+  );
+}
+
+function QuestSheet() {
+  const s = S();
+  const list = QUEST_LIST.filter(q => s.quests[q.id]);
+  const order = { ready: 0, active: 1, done: 2 } as const;
+  list.sort((a, b) => order[s.quests[a.id].s] - order[s.quests[b.id].s] || Number(b.main) - Number(a.main));
+  return (
+    <Sheet title="Quests">
+      {list.map(q => {
+        const st = s.quests[q.id];
+        const g = q.goal;
+        const n = 'n' in g ? ` (${Math.min(st.n, g.n)}/${g.n})` : '';
+        return (
+          <div key={q.id} className={`qrow ${st.s}`}>
+            <div className="qrow-top"><span className={`tracker-tag ${q.main ? 'main' : ''}`}>{st.s === 'done' ? 'DONE' : st.s === 'ready' ? 'RETURN' : q.main ? 'MAIN' : 'SIDE'}</span><b>{q.title}</b></div>
+            {st.s !== 'done' && <div className="small">{q.desc}{n}</div>}
+            {st.s !== 'done' && <div className="muted small">{q.where}</div>}
+          </div>
+        );
+      })}
+    </Sheet>
+  );
+}
+
+function ShopSheet({ premium }: { premium: boolean }) {
+  const s = S();
+  const stock = ITEM_LIST.filter(i => premium || !['overclock_core', 'revive_spark'].includes(i.id));
+  return (
+    <Sheet title={premium ? 'Spire Market' : 'Ironhaven Market'}>
+      <div className="muted small pad">You have <b className="gold">{s.credits} cr</b></div>
+      {stock.map(it => (
+        <div key={it.id} className="irow">
+          <span className="item-icon" style={{ color: it.color }}>{it.icon}</span>
+          <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc} · own {s.bag[it.id] ?? 0}</span></div>
+          <button className="btn small" disabled={s.credits < it.price} onClick={() => {
+            s.credits -= it.price; s.bag[it.id] = (s.bag[it.id] ?? 0) + 1; sfx('buy'); saveGame(); emit();
+          }}>{it.price} cr</button>
+        </div>
+      ))}
+    </Sheet>
+  );
+}
+
+function StorageSheet() {
+  const s = S();
+  return (
+    <Sheet title="Workshop · Team & Storage" wide>
+      <div className="muted small pad">Your team is repaired. Tap to move a mecha between team and storage.</div>
+      <div className="two-col">
+        <div>
+          <div className="col-title">Team {s.party.length}/6</div>
+          {s.party.map((m, i) => <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={s.party.length <= 1} onClick={() => { s.party.splice(i, 1); s.storage.push(m); sfx('click'); saveGame(); emit(); }}>Store</button>} />)}
+        </div>
+        <div>
+          <div className="col-title">Storage {s.storage.length}</div>
+          {s.storage.length === 0 && <div className="muted small">Empty. Bind more mechas!</div>}
+          {s.storage.map((m, i) => <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={s.party.length >= 6} onClick={() => { s.storage.splice(i, 1); s.party.push(m); sfx('click'); saveGame(); emit(); }}>Take</button>} />)}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function TournamentSheet({ id }: { id: string }) {
+  const g = useGame();
+  const s = S();
+  const t = TOURNAMENTS[id];
+  const round = g.tRound;
+  const won = s.flags[t.flag];
+  const team = s.party.filter(alive).slice(0, t.teamSize);
+  const avg = team.length ? Math.round(team.reduce((a, m) => a + m.level, 0) / team.length) : 0;
+  const names = ['You', ...t.field.slice(0, 4), ...t.rounds.map(r => r.name)];
+  return (
+    <Sheet title={t.name} wide>
+      <div className="tour">
+        <div className="tour-left">
+          <div className="tour-round">{round === 0 ? 'Bracket of 8' : ['', 'Semi-final next', 'FINAL next'][round]}</div>
+          <div className="bracket">
+            {t.rounds.map((r, i) => (
+              <div key={r.id} className={`bracket-row ${i < round ? 'beaten' : i === round ? 'next' : ''}`}>
+                <span className="b-r">{['QF', 'SF', 'F'][i]}</span>
+                <PersonArt id={r.id} className="bracket-face" />
+                <div className="irow-main"><b>{r.name}</b><span className="muted small">{r.title} · {r.team.length} mechas · LV {Math.max(...r.team.map(x => x.lv))}</span></div>
+                <span>{i < round ? '✓' : i === round ? '▶' : ''}</span>
+              </div>
+            ))}
+          </div>
+          <div className="muted small">Other entrants: {names.slice(1, 5).join(', ')}</div>
+        </div>
+        <div className="tour-right">
+          <div className="col-title">Your entry (first {t.teamSize} healthy)</div>
+          <div className="tour-team">{team.map(m => <div key={m.uid} className="tour-mecha"><MechaArt sp={m.species} className="tour-img" /><span>{mechaName(m)} · {m.level}</span></div>)}</div>
+          {avg < t.minLevelHint && <div className="warn">Recommended level {t.minLevelHint}+. Your team: {avg}.</div>}
+          <div className="muted small">Healed between rounds. Prize: {won ? `${t.repeatReward} cr (repeat)` : `${t.reward} cr + trophy`}</div>
+          <button className="btn btn-primary big" disabled={!team.length} onClick={() => runTournament(id, round)}>
+            {round === 0 ? 'Enter tournament' : 'Fight next round'}
+          </button>
+          {round > 0 && <button className="btn" onClick={() => { G.tRound = 0; close(); toast('You withdrew.'); }}>Withdraw</button>}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+export function CardSheet({ sp, m }: { sp: string; m?: Mecha }) {
+  const d = MODELS[sp];
+  const caught = S().dex[sp] === 'caught';
+  const st = m ? stats(m) : null;
+  const r = RARITY_INFO[d.rarity];
+  return (
+    <div className="sheet-wrap" onClick={close}>
+      <div className="card-view" onClick={e => e.stopPropagation()} style={{ ['--rc' as any]: r.color, ['--tc' as any]: TYPE_COLOR[d.type] }}>
+        <div className="mcard">
+          <div className="mcard-art"><MechaArt sp={sp} kind="card" className="mcard-img" /></div>
+          <div className="mcard-head">
+            <span className="mcard-no">#{String(d.dexNo).padStart(3, '0')}</span>
+            <span className="mcard-name">{m ? mechaName(m) : d.surname}</span>
+            {m && <span className="mcard-lv">LV {m.level}</span>}
+          </div>
+          <div className="mcard-tags"><TypeBadge type={d.type} /><span className="rarity" style={{ color: r.color }}>{r.name}</span><span className="muted small">{d.role}</span></div>
+          {d.quote && <div className="mcard-quote">“{d.quote}”</div>}
+        </div>
+        <div className="card-info">
+          <div className="small">{d.flavor}</div>
+          <div className="muted small">{TYPE_INFO[d.type].desc}</div>
+          {st && m && (
+            <>
+              <div className="statgrid">
+                <span>HP</span><b>{m.hp}/{maxHp(m)}</b>
+                <span>ATK</span><b>{Math.round(st.atk)}</b>
+                <span>DEF</span><b>{Math.round(st.def)}</b>
+                <span>SPD</span><b>{Math.round(st.spd)}</b>
+              </div>
+              <div className="movelist">{m.moves.map(id => <span key={id} className="move-chip" style={{ borderColor: MOVES[id].type === 'physical' ? '#8a8378' : TYPE_COLOR[MOVES[id].type] }}>{MOVES[id].name}<small>{MOVES[id].desc}</small></span>)}</div>
+            </>
+          )}
+          {!m && !caught && <div className="muted small">Seen in the wild. Bind one to learn more.</div>}
+          <button className="btn" onClick={close}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SettingsSheet() {
+  const g = useGame();
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <Sheet title="Settings">
+      <div className="irow"><div className="irow-main"><b>Sound</b></div>
+        <button className="btn small" onClick={() => { G.muted = !G.muted; localStorage.setItem('ic2.muted', G.muted ? '1' : '0'); setAmbient(G.muted ? null : 'town'); emit(); }}>{g.muted ? 'Off' : 'On'}</button></div>
+      <div className="irow"><div className="irow-main"><b>Screen shake</b></div>
+        <button className="btn small" onClick={() => { G.reduceShake = !G.reduceShake; localStorage.setItem('ic2.shake', G.reduceShake ? '0' : '1'); emit(); }}>{g.reduceShake ? 'Off' : 'On'}</button></div>
+      <div className="muted small pad">Tap or click to walk. Hold to keep walking. Tap people, mechas and glints to interact. WASD works on a keyboard.</div>
+      <div className="irow"><div className="irow-main"><b>New game</b><span className="muted small">Erases this save.</span></div>
+        {confirm ? <button className="btn small danger" onClick={() => { wipeSave(); location.reload(); }}>Erase</button> : <button className="btn small" onClick={() => setConfirm(true)}>Reset</button>}
+      </div>
+    </Sheet>
+  );
+}

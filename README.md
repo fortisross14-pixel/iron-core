@@ -1,99 +1,53 @@
 # Iron Core
 
-A mecha trainer career game. Tournament management, exploration, and faction politics.
+A dark industrial monster-collecting RPG: explore a 2D world Diablo-style, bind wild
+mechas, train them in turn-based fights, beat rival collectors and win tournaments.
 
-## Setup
+**Play:** https://fortisross14-pixel.github.io/iron-core/ (rebuilds on every push to `main`)
 
-```bash
+**Controls:** tap or click to walk (hold to keep walking). Tap people, mechas, glints and
+doors to interact. WASD / arrows also work on a keyboard. Phone and laptop both supported.
+
+## Chapter 1 (what's in the game now)
+
+| Area | What happens |
+|---|---|
+| **Ironhaven** (town) | Pick a starter from Uncle Bram. Home heals, Workshop stores mechas, Market sells cores and kits, the Academy runs the **Foundry Cup**. |
+| **Scrap Fields** (wild, LV 2–7) | Wild mechas roam. 3 rival collectors. Searchable scrap piles, Pell's lost crate. Warden Holt guards the gate east. |
+| **Storm Road** (wild, LV 7–12) | Lightning wilds, 3 collectors, the **Rust Tyrant** boss on the bridge. |
+| **Voltspire** (town) | Clinic, Spire Market, faction houses, the **Storm Circuit** tournament. Winning it ends Chapter 1. |
+
+Main quests: Into the Fields → First Bind → Foundry Cup → Rust Tyrant → Storm Circuit.
+Side quests: Grub Problem, Lost Cargo, Spark Hunt, Collector's Pride.
+
+## For the art model (ChatGPT)
+
+Read **`art/ART_GUIDE.md`**, then work through **`art/ASSET_LIST.md`**. Drop images into
+`art/<folder>/<name>.png`. Nothing else to edit.
+
+## For Claude (code)
+
+```
 npm install
-npm run dev
+npm run dev      # converts /art, then starts Vite
+npm run build    # art + typecheck + production build (CI does this)
 ```
 
-Open the URL Vite prints.
-
-## Deploy
-
-This repo deploys to GitHub Pages automatically on every push to `main` via `.github/workflows/deploy.yml`.
-
-Live URL: https://fortisross14-pixel.github.io/iron-core/
-
-## Architecture
-
-The codebase is structured so that **visual redesign does not require rewriting game logic**. Three rules:
-
-1. **Game logic lives in `src/game/`** — pure functions. No React. No styling. No DOM.
-2. **Data tables live in `src/data/`** — typed records (models, factions, locations, story beats). Swap a model file, the rest of the game adapts.
-3. **Visuals live in `src/screens/` + `src/components/` + `src/styles/theme.ts`** — to reskin the game, edit `theme.ts` (one file) for global tone, or rewrite individual screens. State and game logic are not touched.
-
-### Directories
-
 ```
-src/
-  data/          One file per data category. All exported as typed const maps.
-    factions.ts
-    types.ts
-    models.ts
-    attacks.ts
-    weapons.ts
-    armors.ts
-    disks.ts
-    items.ts
-    materials.ts
-    locations.ts
-    tournaments.ts
-    story.ts
-    names.ts
-    ranks.ts
-  game/          Pure game logic. No React imports.
-    stats.ts       compute final stats from bot + equipment + mentors
-    combat.ts      damage formula, status logic, AI choice
-    progression.ts levels, ranks, retirement
-    economy.ts     buy/sell pricing
-    factions.ts    faction alignment math
-  state/         Single useReducer-backed store. Serializable.
-    types.ts
-    initialState.ts
-    reducer.ts
-    actions.ts
-    GameStore.tsx  React context wrapper + useGame() hook
-  screens/       One file per screen. Each reads from useGame() and dispatches actions.
-    IntroScreen.tsx
-    StarterScreen.tsx
-    NamingScreen.tsx
-    FactionScreen.tsx
-    HomeTownScreen.tsx     city map (list of buildings)
-    LocationScreen.tsx     a single building
-    JunkyardScreen.tsx     grinder
-    CombatScreen.tsx
-    PostFightScreen.tsx
-    StableScreen.tsx
-    AssignItemScreen.tsx   pick category → pick item → confirm
-    MarketScreen.tsx
-    CrewScreen.tsx
-    TournamentsScreen.tsx
-    BattleSetupScreen.tsx
-  components/    Theme-able primitives. Style via theme tokens, not hardcoded.
-    Shell.tsx
-    Button.tsx
-    Card.tsx
-    Bar.tsx
-    PartyBotMini.tsx
-    StatBlock.tsx
-    SectionHeader.tsx
-    Toast.tsx
-  styles/
-    theme.ts       single source of truth for colors, fonts, spacing
-    globals.css    reset and font imports
-  hooks/
-    useToast.ts
-  main.tsx
-  App.tsx          screen router (reads state.scene, renders the right screen)
+art/                 source pictures from the art model (+ ART_GUIDE.md, ASSET_LIST.md)
+scripts/art.ts       art pipeline: cleans/resizes to public/assets/*.webp + manifest.json,
+                     rewrites art/ASSET_LIST.md from the game data
+src/data/            content: models.ts (99 mechas), moves, items, world.ts (zones, people,
+                     spawns), quests, tournaments, artHooks.ts (per-mecha art direction)
+src/game/            rules: mecha.ts (stats/XP), battle.ts (turn engine), store.ts (save,
+                     quests), story.ts (dialog, encounters, tournaments)
+src/world/           mapgen.ts (zone maps + pathfinding), runtime.ts (movement, wild AI),
+                     draw.ts (canvas renderer, lighting), WorldView.tsx (input)
+src/engine/          assets.ts (art manifest + placeholder SVGs), audio.ts (synth SFX)
+src/ui/              React screens: battle, HUD, dialog, menus, title
+.claude/skills/      vendored game-dev skills (Apache-2.0, see LICENSE/NOTICE there)
+legacy/v1/           the previous text-based version (lore reference, not built)
 ```
 
-### Adding/changing things
-
-- **Add a new mecha:** edit `src/data/models.ts`. It shows up in the bestiary automatically.
-- **Add a new location:** edit `src/data/locations.ts`. Then add a `screens/MyNewLocationScreen.tsx` and register it in `App.tsx`'s router.
-- **Add a story beat:** edit `src/data/story.ts`. Story is a list of triggers + dialogues + state changes.
-- **Reskin everything:** edit `src/styles/theme.ts`. Components read from the theme; no hardcoded colors in screens.
-- **Change combat math:** edit `src/game/combat.ts`. UI does not need to change.
+Every picture key (e.g. `mechas/hearthling`) falls back to a generated placeholder when
+missing, so art can arrive in any order. Save data lives in the browser (`localStorage`).

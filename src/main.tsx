@@ -1,10 +1,19 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { Boot } from './Boot';
-import './styles/globals.css';
+import { App } from './App';
+import { loadManifest } from './engine/assets';
+import './styles.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <Boot />
-  </React.StrictMode>
-);
+loadManifest().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+});
+
+// Test handle for automated playtests (harmless in production).
+import { G } from './game/store';
+import { W } from './world/runtime';
+import * as story from './game/story';
+(window as any).__ic = { G, W, story };

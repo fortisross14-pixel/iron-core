@@ -1,24 +1,27 @@
-export type ItemEffectType = 'heal' | 'shield' | 'buff_atk' | 'recharge';
-
-export interface ItemEffect {
-  type: ItemEffectType;
-  value: number;
-  dur?: number;
-}
+export type ItemId = 'repair_kit' | 'big_repair' | 'battery' | 'bind_core' | 'overclock_core' | 'revive_spark';
 
 export interface Item {
-  id: string;
+  id: ItemId;
   name: string;
   price: number;
   desc: string;
-  effect: ItemEffect;
+  /** what it does */
+  heal?: number;        // HP
+  fullHeal?: boolean;
+  energy?: number;
+  revive?: boolean;
+  capture?: number;     // capture multiplier
+  icon: string;         // glyph used until icon art exists
+  color: string;
 }
 
-export const ITEMS: Record<string, Item> = {
-  repair_kit:        { id: 'repair_kit',        name: 'Repair Kit',         price: 200,  desc: 'Restore 50% HP.',                  effect: { type: 'heal',     value: 0.5 } },
-  shield_cell:       { id: 'shield_cell',       name: 'Shield Cell',        price: 350,  desc: '+50% DEF for 3 turns.',            effect: { type: 'shield',   value: 0.5, dur: 3 } },
-  overclock:         { id: 'overclock',         name: 'Overclock Chip',     price: 400,  desc: '+30% ATK for 3 turns.',            effect: { type: 'buff_atk', value: 0.3, dur: 3 } },
-  small_battery_kit: { id: 'small_battery_kit', name: 'Small Battery Kit',  price: 150,  desc: 'Restore 50 battery.',              effect: { type: 'recharge', value: 50 } },
-  battery_kit:       { id: 'battery_kit',       name: 'Battery Kit',        price: 400,  desc: 'Restore 150 battery.',             effect: { type: 'recharge', value: 150 } },
-  heavy_battery_kit: { id: 'heavy_battery_kit', name: 'Heavy Battery Kit',  price: 1200, desc: 'Restore battery to full.',         effect: { type: 'recharge', value: 9999 } },
+export const ITEMS: Record<ItemId, Item> = {
+  repair_kit:     { id: 'repair_kit', name: 'Repair Kit', price: 60, desc: '+50 HP', heal: 50, icon: '✚', color: '#7fd04b' },
+  big_repair:     { id: 'big_repair', name: 'Heavy Repair', price: 220, desc: 'Full HP', fullHeal: true, icon: '✚', color: '#ffd24a' },
+  battery:        { id: 'battery', name: 'Battery Cell', price: 50, desc: '+60 energy', energy: 60, icon: 'ϟ', color: '#7fd6ff' },
+  revive_spark:   { id: 'revive_spark', name: 'Revive Spark', price: 300, desc: 'Revive at half HP', revive: true, icon: '✦', color: '#ff9bd2' },
+  bind_core:      { id: 'bind_core', name: 'Bind Core', price: 100, desc: 'Capture a wild mecha', capture: 1, icon: '◉', color: '#ffb000' },
+  overclock_core: { id: 'overclock_core', name: 'Overclock Core', price: 350, desc: 'Capture, 2× chance', capture: 2, icon: '◎', color: '#ff5fee' },
 };
+
+export const ITEM_LIST = Object.values(ITEMS);
