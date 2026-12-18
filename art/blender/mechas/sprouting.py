@@ -58,6 +58,31 @@ for s,side in [(-1,'L'),(1,'R')]:
     box((.267,.268,.14),(x,-.045,.109),mat=bark,parent=l,bevel=.03)
     for k in [-1,0,1]:
         box((.079,.245,.09),(x+k*.09,-.221,.064),(10,0,-k*8),sage,l,.014)
+    # Hinged patella, telescoping tendons and clover at the hip.
+    for r,offset,m in [(.084,.118,patina),(.059,.143,moss),(.027,.168,sage)]:
+        strut((x+s*offset,-.15,.505),(x+s*(offset+.027),-.15,.505),r,m,l,n=10)
+    for k in (-1,1):
+        strut((x+k*.068,-.092,.823),(x+k*.068,-.21,.545),.023,patina,l)
+        strut((s*.33,k*.052,1.24),(s*.31,k*.052,1.49),.034,patina,body)
+    for i in range(3):
+        gem(.075,(s*(.308+i*.04),-.065,.858-i*.034),(0,s*(56+i*15),0),leaf,l,scale=(.46,.27,1.4))
+    x = s*.565
+    torus(.12,.018,(x,-.234,.657),(149,0,0),patina,a)
+    for i in range(3):
+        t = 2*pi*i/3
+        ball(.019,(s*.542,.078*cos(t),1.19+.078*sin(t)),mat=sage,parent=a)
+        ball(.032,(x+(i-1)*.094,-.301,.576-.045*abs(i-1)),mat=moss,parent=a)
+        y,z = -.096-i*.031,.878-i*.051
+        strut((x,y,z),(x,y-.012,z-.02),.108+i*.009,bark,a)
+        strut((s*.31,.052,1.396+i*.036),(s*.31,.052,1.417+i*.036),.046,sage,body,n=12)
+    for i in range(4):
+        ball(.066,(s*(.29+i*.038),-.032,1.308+.021*sin(i*2)),mat=moss,parent=a,detail=2,scale=(1,.94,.73))
+        ball(.014,(s*(.128+i*.021),-.473+i*.055,1.27+i*.054),mat=patina,parent=head)
+    seam = [(s*.13,-.47,1.24),(s*.174,-.423,1.321),(s*.189,-.26,1.449),(s*.106,-.082,1.512)]
+    for p,q in zip(seam,seam[1:]):
+        strut(p,q,.012,bark,head)
+    for i in range(11):
+        gem(.059,(s*(.26+i*.02),-.084,1.315+.032*sin(i*2)),(20,s*(i*13-42),0),leaf if i%3==0 else moss,a,scale=(.46,.27,1.35))
 for x,y,z,h,j in [(-.39,0,1.29,.34,body),(.38,0,1.29,.28,body),(-.08,.14,1.48,.41,body),(.16,.18,1.46,.28,body)]:
     sign = 1 if x>0 else -1
     strut((x,y,z),(x+sign*.098,y,z+h),.018,moss,j,.007,5)

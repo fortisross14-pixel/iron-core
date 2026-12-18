@@ -35,6 +35,11 @@ for x,y,z,r,j in [(0,-.29,1.414,.113,head),(-.235,-.19,1.32,.067,head),(.235,-.1
     d = Vector((x,y,.085)).normalized()
     for a,b,k,m in [(-.045,.035,1.28,iron),(.035,.055,1.1,brass),(.055,.065,.89,iron),(.065,.075,.70,light)]:
         strut(p+d*a,p+d*b,k*r,m,j,n=12)
+    u = d.cross(Vector((0,0,1))).normalized()
+    for i in range(4):
+        t = pi/4+i*pi/2
+        ball(.107*r,p+d*.057+r*(u*cos(t)+d.cross(u)*sin(t)),mat=iron,parent=j)
+torus(.077,.015,(0,0,1.674),mat=brass,parent=head)
 for i in range(-3,4):
     ball(.019,(.35*sin(i*.4),-.35*cos(i*.4),.84),mat=iron,parent=body)
 for s,side in [(-1,'L'),(1,'R')]:
@@ -53,9 +58,27 @@ for s,side in [(-1,'L'),(1,'R')]:
         q = p+d*.155+Vector((k*.05,0,0))
         strut(p,q,.049,aqua,a,.038)
         strut(q,q+d*.115-Vector((k*.076,0,0)),.044,brass,a,.006)
+    # Pressure seals and the two longitudinal guard rails.
+    for h,r,m in [(.12,.124,iron),(.15,.127,brass),(.325,.15,iron)]:
+        strut(elbow+d*h,elbow+d*(h+.018),r,m,a,n=12)
+    rail = d.cross(Vector((1,0,0))).normalized()
+    for k in (-1,1):
+        strut(elbow+d*.109+k*rail*.112,elbow+d*.36+k*rail*.144,.016,aqua,a,n=11)
+    for i in range(4):
+        t = i*pi/2
+        ball(.017,(s*.557,.065*cos(t),1.17+.065*sin(t)),mat=iron,parent=a)
+    for i in range(3):
+        box((.103,.034,.025),(s*.181,-.282,1.055-i*.046),(0,0,s*32),iron,body,.006)
+        cyl(.074,.023,(s*.254,.195,1.57-i*.05),mat=brass,parent=body)
+    for i in range(6):
+        t = .24+i*.462
+        ball(.015,(s*.337*sin(t),-.337*cos(t),1.201),mat=iron,parent=head)
     x = s*.223
     leg = joint('leg'+side,(s*.17,0,.73))
     strut((s*.17,0,.73),(x,-.06,.39),.106,iron,leg)
+    for k in (-1,1):
+        strut((s*.164+k*.055,-.068,.73),(x+k*.055,-.111,.48),.023,brass,leg)
+    torus(.085,.014,(x,-.216,.46),(90,0,0),aqua,leg)
     cyl(.128,.21,(x,-.075,.46),(90,0,0),brass,leg)
     cyl(.088,.05,(x,-.19,.46),(90,0,0),blue,leg)
     cyl(.158,.31,(x,0,.275),mat=blue,parent=leg,r2=.121)
