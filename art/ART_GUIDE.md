@@ -84,12 +84,12 @@ for s, n in ((1, 'legR'), (-1, 'legL')):
 
 | Folder | Triangle budget | Notes |
 |---|---|---|
-| `mechas/` | ≤ 4,000 | silhouette first; 8 sides for round parts is plenty |
+| `mechas/` | ≤ 4,000 | Hard limit per model. Prioritize silhouette, joints and visible armor details. |
 | `characters/` | ≤ 3,000 | ≈1.7 m human; coat, goggles or hat give personality; joints legL/legR/armL/armR/head/body |
 | `props/` | ≤ 1,500 | base on the ground |
 | `buildings/` | ≤ 6,000 | footprint (x × y metres) from ASSET_LIST, door centred on the front (−Y) side, no sign text (the game adds signs) |
 
-The build reports triangles. Over budget is a warning, not an error.
+The build reports triangles. Treat a mecha budget warning as a request to simplify the model before committing. Aim for the same visible detail on characters within their own budget.
 
 ## 4. Checking your work
 
