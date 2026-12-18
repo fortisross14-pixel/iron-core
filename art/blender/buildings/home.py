@@ -10,7 +10,7 @@ for s in (-1,1):
     box((2.98,4.89,.16),(s*1.215,.04,3.425),(0,s*35,0),wood)
     for i in range(6):
         for k in range(8):
-            box((.51,.597,.089),(s*(.209+i*.402),-2.085+k*.607,4.255-i*.281),(0,s*35,0),tile[(i*i+k*7+i*k)%4],bevel=.022)
+            box((.51,.597,.089),(s*(.209+i*.402),-2.085+k*.607,4.255-i*.281),(0,s*35,0),tile[(i*i+k*7+i*k)%4])
     box((3.01,.16,.19),(s*1.21,-2.385,3.46),(0,s*35,0),oak)
     for y in (-1.96,.12,2.22):
         box((.20,.21,2.71),(s*2.22,y,1.355),mat=wood)
@@ -48,7 +48,7 @@ for z in (.61,1.74):
         ball(.039,(x,-2.253,z),mat=copper)
 torus(.086,.022,(.34,-2.254,1.19),(90,0,0),copper)
 box((1.76,.72,.13),(0,-2.127,2.373),(13,0,0),iron,bevel=.025)
-box((1.62,.47,.153),(0,-2.246,.0765),mat=stone,bevel=.035)
+box((1.62,.47,.153),(0,-2.246,.0765),mat=stone)
 for i in range(9):
     box((.55,.61,.167),(1.29,.81,3.35+i*.17),mat=tile[1+i%2],bevel=.014)
 for z,w,m in [(3.83,.61,iron),(4.62,.61,iron),(4.81,.72,stone),(4.91,.45,wood)]:
@@ -60,7 +60,7 @@ for s in (-1,1):
     for z in (1.666,1.926):
         cyl(.132,.063,(s*.82,-2.219,z),mat=copper,sides=6)
 for i in range(7):
-    box((.303,.104,.222),(0,-2.313+i*.77,4.334),mat=tile[1],bevel=.033)
+    box((.303,.104,.222),(0,-2.313+i*.77,4.334),mat=tile[1])
 
 # Cross gables, lintel pins and window herb troughs.
 green, sage = matte('#465332'), matte('#838841')
@@ -82,13 +82,11 @@ for s in (-1,1):
         gem(.132,(s*1.46+(i-4)*.104,-2.35,.907),(32,(-1)**i*42,0),green if i%3 else sage,scale=(.485,.3,1.32))
     for i in (-1,0,1):
         ball(.052,(s*1.46+i*.283,-2.385,.981),mat=tile[3])
-    for i in range(6):
-        ball(.039,(s*(.218+i*.4),-2.469,4.165-i*.28),mat=iron)
     for i in range(7):
         box((.122,.162,.29),(s*2.233,-1.68+i*.583,2.484),(0,-s*36,0),oak)
     for i in range(9):
-        box((.173,.477,.367),(s*2.294,-1.854+i*.498,.206),mat=wall if i%3 else stone,bevel=.035)
-        box((.498,.15,.367),((i-4)*.507,s*2.212+.14,.206),mat=stone if i%2 else wall,bevel=.033)
+        box((.173,.477,.367),(s*2.294,-1.854+i*.498,.206),mat=wall if i%3 else stone)
+        box((.498,.15,.367),((i-4)*.507,s*2.212+.14,.206),mat=stone if i%2 else wall)
 for i in (-1,1):
     cyl(.114,.276,(1.29+i*.135,.81,5.007),mat=iron,sides=12)
     for k in (-1,1):
