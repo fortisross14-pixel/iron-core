@@ -26,7 +26,7 @@ const SRC = path.join(ROOT, 'art');
 const OUT = path.join(ROOT, 'public', 'assets');
 const CACHE = path.join(ROOT, '.cache', 'blender');
 /** Low-poly triangle budgets per model folder. */
-const TRI_BUDGET: Record<string, number> = { mechas: 4000, characters: 3000, props: 1500, buildings: 6000 };
+const TRI_BUDGET: Record<string, number> = { mechas: 4000, characters: 4000, props: 1500, buildings: 6000 };
 
 type Fit = { cutout: boolean; maxW: number; maxH: number; cover?: [number, number] };
 const FOLDERS: Record<string, Fit> = {
@@ -184,7 +184,7 @@ function plan(): Need[] {
 }
 
 const FORMAT: Record<string, string> = {
-  'models/characters': 'Blender script · ≈1.7 m tall · ≤ 3,000 triangles · joints legL/legR/armL/armR/head/body',
+  'models/characters': 'Blender script · ≈1.7 m tall · ≤ 4,000 triangles · joints legL/legR/armL/armR/head/body',
   'models/mechas': 'Blender script · ≤ 4,000 triangles · glowing eyes/core · joints leg*/arm*/head/body',
   'models/props': 'Blender script · ≤ 1,500 triangles · base on the ground',
   'models/buildings': 'Blender script · ≤ 6,000 triangles · footprint in metres, door side faces front (−Y)',
