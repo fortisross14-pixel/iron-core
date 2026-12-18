@@ -4,23 +4,42 @@ import { render, pick, type View } from './draw';
 import { interact, startWild, startCollector, startBoss } from '../game/story';
 import { G } from '../game/store';
 import { sfx } from '../engine/audio';
+import { World3D, type Quality } from '../world3d/Scene3D';
+import { doorOf } from './mapgen';
+
+function webglOk() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+export function defaultQuality(): Quality {
+  const saved = localStorage.getItem('ic2.quality') as Quality | null;
+  if (saved) return saved;
+  return matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
+}
 
 export function WorldView() {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref3d = useRef<HTMLCanvasElement>(null);
+  const refUi = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const c = ref.current!;
-    const g = c.getContext('2d')!;
+    const c3 = ref3d.current!, cu = refUi.current!;
+    const use3d = webglOk() && localStorage.getItem('ic2.mode') !== '2d';
+    const ui = cu.getContext('2d')!;
+    let w3: World3D | null = null;
+    let g2: CanvasRenderingContext2D | null = null;
     const v: View = { w: 0, h: 0, ts: 48, dpr: 1, camX: 0, camY: 0 };
+    if (use3d) {
+      try { w3 = new World3D(c3, defaultQuality()); } catch (e) { console.warn('3D failed, using 2D', e); w3 = null; }
+      (window as any).__w3 = w3;
+    }
+    if (!w3) { g2 = cu.getContext('2d'); }
 
     const resize = () => {
+      const r = c3.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const r = c.getBoundingClientRect();
-      c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-      v.w = c.width; v.h = c.height; v.dpr = dpr;
-      // ~9 tiles across the short side on phones, bigger view on laptops
-      const short = Math.min(r.width, r.height);
-      v.ts = Math.round(Math.max(38, Math.min(52, short / 10)) * dpr);
+      cu.width = Math.round(r.width * dpr); cu.height = Math.round(r.height * dpr);
+      if (w3) w3.resize(r.width, r.height);
+      v.w = cu.width; v.h = cu.height; v.dpr = dpr;
+      v.ts = Math.round(Math.max(38, Math.min(52, Math.min(r.width, r.height) / 10)) * dpr);
     };
     resize();
     window.addEventListener('resize', resize);
@@ -32,49 +51,65 @@ export function WorldView() {
       else if (e.kind === 'boss') startBoss(e);
     });
 
+    const wheel = (ev: WheelEvent) => { if (w3) { w3.zoom = Math.min(1.5, Math.max(0.6, w3.zoom + Math.sign(ev.deltaY) * 0.08)); ev.preventDefault(); } };
+    c3.addEventListener('wheel', wheel, { passive: false });
+
     let raf = 0, last = performance.now();
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       update(dt);
-      render(g, v, dt);
+      if (w3) { w3.frame(dt); w3.drawLabels(ui); }
+      else if (g2) render(g2, v, dt);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
 
     // ---- pointer: tap = go/interact, hold = keep walking toward finger
     let down = false, holdTimer = 0, lastRepath = 0, lastPt = { x: 0, y: 0 };
-    const toCanvas = (ev: PointerEvent) => {
-      const r = c.getBoundingClientRect();
-      return { x: (ev.clientX - r.left) * v.dpr, y: (ev.clientY - r.top) * v.dpr };
-    };
+    const css = (ev: PointerEvent) => { const r = c3.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
     const go = (pt: { x: number; y: number }, allowInteract: boolean) => {
       if (paused() || !W.map) return;
-      const tx = Math.floor((pt.x + v.camX) / v.ts), ty = Math.floor((pt.y + v.camY) / v.ts);
-      if (allowInteract) {
-        const e = pick(v, pt.x, pt.y);
-        if (e) { walkTo(Math.floor(e.x), Math.floor(e.y), e); sfx('click'); return; }
-        const d = doorAt(tx, ty);
-        if (d) { walkTo(d.door.x, d.door.y, null, d.door); sfx('click'); return; }
+      let tx: number, ty: number;
+      if (w3) {
+        if (allowInteract) {
+          const e = w3.pick(pt.x, pt.y);
+          if (e) { walkTo(Math.floor(e.x), Math.floor(e.y), e); sfx('click'); return; }
+          const b = w3.buildingAt(pt.x, pt.y);
+          if (b) { const d = doorOf(b); walkTo(d.x, d.y, null, d); sfx('click'); return; }
+        }
+        const gp = w3.groundAt(pt.x, pt.y);
+        if (!gp) return;
+        tx = Math.floor(gp[0]); ty = Math.floor(gp[1]);
+        tx = Math.max(0, Math.min(W.map.w - 1, tx)); ty = Math.max(0, Math.min(W.map.h - 1, ty));
+      } else {
+        const px = pt.x * v.dpr, py = pt.y * v.dpr;
+        tx = Math.floor((px + v.camX) / v.ts); ty = Math.floor((py + v.camY) / v.ts);
+        if (allowInteract) {
+          const e = pick(v, px, py);
+          if (e) { walkTo(Math.floor(e.x), Math.floor(e.y), e); sfx('click'); return; }
+          const d = doorAt(tx, ty);
+          if (d) { walkTo(d.door.x, d.door.y, null, d.door); sfx('click'); return; }
+        }
       }
       walkTo(tx, ty);
     };
     const onDown = (ev: PointerEvent) => {
       down = true;
-      c.setPointerCapture(ev.pointerId);
-      lastPt = toCanvas(ev);
+      c3.setPointerCapture(ev.pointerId);
+      lastPt = css(ev);
       go(lastPt, true);
       holdTimer = performance.now();
     };
     const onMove = (ev: PointerEvent) => {
       if (!down) return;
-      lastPt = toCanvas(ev);
+      lastPt = css(ev);
       const now = performance.now();
       if (now - holdTimer > 220 && now - lastRepath > 160) { lastRepath = now; go(lastPt, false); }
     };
     const onUp = () => { down = false; };
-    c.addEventListener('pointerdown', onDown);
-    c.addEventListener('pointermove', onMove);
+    c3.addEventListener('pointerdown', onDown);
+    c3.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     const holdLoop = window.setInterval(() => {
       if (down && performance.now() - holdTimer > 300 && performance.now() - lastRepath > 200) { lastRepath = performance.now(); go(lastPt, false); }
@@ -88,9 +123,9 @@ export function WorldView() {
       }
     };
     const ku = (ev: KeyboardEvent) => W.keys.delete(ev.key.toLowerCase());
+    const blur = () => W.keys.clear();
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
-    const blur = () => W.keys.clear();
     window.addEventListener('blur', blur);
 
     return () => {
@@ -98,13 +133,20 @@ export function WorldView() {
       clearInterval(holdLoop);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointerup', onUp);
-      c.removeEventListener('pointerdown', onDown);
-      c.removeEventListener('pointermove', onMove);
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       window.removeEventListener('blur', blur);
+      c3.removeEventListener('pointerdown', onDown);
+      c3.removeEventListener('pointermove', onMove);
+      c3.removeEventListener('wheel', wheel);
+      w3?.dispose();
     };
   }, []);
 
-  return <canvas ref={ref} className="world-canvas" />;
+  return (
+    <>
+      <canvas ref={ref3d} className="world-canvas" />
+      <canvas ref={refUi} className="world-canvas world-labels" />
+    </>
+  );
 }

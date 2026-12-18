@@ -21,7 +21,7 @@ function shade(hex: string, f: number) {
   return `rgb(${r | 0},${g | 0},${b | 0})`;
 }
 
-function bake(map: ZoneMap, ts: number) {
+export function bake(map: ZoneMap, ts: number) {
   const c = document.createElement('canvas');
   c.width = map.w * ts; c.height = map.h * ts;
   const g = c.getContext('2d')!;
@@ -80,12 +80,13 @@ function bake(map: ZoneMap, ts: number) {
     if (y > 0 && map.ground[(y - 1) * map.w + x] !== T_WATER) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x * ts, y * ts, ts, ts * 0.18); }
   }
   baked = { zone, ts, canvas: c };
+  return c;
 }
 
 export function invalidateBake() { baked = null; }
 
 // -------------------------------------------------------------- props
-const PROP_SIZE: Record<string, number> = { tree: 1.6, deadtree: 1.5, rock: 1, scrap: 1.15, crate: 0.85, pylon: 1.2, lamp: 0.6, barrel: 0.7, bush: 0.9, stack: 1.1, gear: 1.2, cliff: 1.1 };
+const PROP_SIZE: Record<string, number> = { tree: 1.6, deadtree: 1.5, rock: 1, scrap: 1.15, crate: 0.85, pylon: 1.2, lamp: 0.6, barrel: 0.7, bush: 0.9, stack: 1.1, gear: 1.2, cliff: 1.1, wall: 1.1 };
 
 function drawPropShape(g: CanvasRenderingContext2D, p: Prop, cx: number, by: number, ts: number, t: number) {
   const v = p.v;
@@ -111,7 +112,7 @@ function drawPropShape(g: CanvasRenderingContext2D, p: Prop, cx: number, by: num
       g.lineCap = 'butt';
       break;
     }
-    case 'rock': case 'cliff': {
+    case 'rock': case 'cliff': case 'wall': {
       const cols = p.kind === 'cliff' ? ['#3a3a3e', '#323236', '#2c2d31', '#38363a'] : ['#4a4640', '#55504a', '#3f3b36', '#4c463d'];
       g.fillStyle = cols[v];
       const hgt = p.kind === 'cliff' ? ts * 1.1 : ts * 0.6;
@@ -263,14 +264,14 @@ function drawSprite(g: CanvasRenderingContext2D, im: HTMLImageElement | null, cx
   g.restore();
 }
 
-function nameTag(g: CanvasRenderingContext2D, text: string, cx: number, y: number, ts: number, color = '#e8e0d0') {
+export function nameTag(g: CanvasRenderingContext2D, text: string, cx: number, y: number, ts: number, color = '#e8e0d0') {
   g.font = `600 ${Math.max(10, ts * 0.24)}px 'DM Sans', sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'bottom';
   g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(text, cx, y);
   g.fillStyle = color; g.fillText(text, cx, y);
 }
 
-function marker(g: CanvasRenderingContext2D, ch: string, cx: number, y: number, ts: number, t: number, color: string) {
+export function marker(g: CanvasRenderingContext2D, ch: string, cx: number, y: number, ts: number, t: number, color: string) {
   const b = Math.sin(t * 5) * ts * 0.06;
   g.font = `900 ${ts * 0.55}px Anton, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'bottom';

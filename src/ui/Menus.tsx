@@ -11,6 +11,7 @@ import { TYPE_COLOR } from '../engine/assets';
 import { sfx, setAmbient } from '../engine/audio';
 import { runTournament } from '../game/story';
 import { TYPE_INFO } from '../data/types';
+import { defaultQuality } from '../world/WorldView';
 
 const close = () => { sfx('click'); G.overlay = null; emit(); };
 
@@ -289,7 +290,13 @@ function SettingsSheet() {
         <button className="btn small" onClick={() => { G.muted = !G.muted; localStorage.setItem('ic2.muted', G.muted ? '1' : '0'); setAmbient(G.muted ? null : 'town'); emit(); }}>{g.muted ? 'Off' : 'On'}</button></div>
       <div className="irow"><div className="irow-main"><b>Screen shake</b></div>
         <button className="btn small" onClick={() => { G.reduceShake = !G.reduceShake; localStorage.setItem('ic2.shake', G.reduceShake ? '0' : '1'); emit(); }}>{g.reduceShake ? 'Off' : 'On'}</button></div>
-      <div className="muted small pad">Tap or click to walk. Hold to keep walking. Tap people, mechas and glints to interact. WASD works on a keyboard.</div>
+      <div className="irow"><div className="irow-main"><b>Graphics</b><span className="muted small">Lower it if your phone gets hot or choppy.</span></div>
+        {(['low', 'medium', 'high'] as const).map(q => (
+          <button key={q} className={`btn small ${(localStorage.getItem('ic2.quality') ?? defaultQuality()) === q ? 'btn-primary' : ''}`} onClick={() => { localStorage.setItem('ic2.quality', q); saveGame(); location.reload(); }}>{q}</button>
+        ))}</div>
+      <div className="irow"><div className="irow-main"><b>World view</b><span className="muted small">3D, or the old flat 2D map.</span></div>
+        <button className="btn small" onClick={() => { localStorage.setItem('ic2.mode', localStorage.getItem('ic2.mode') === '2d' ? '3d' : '2d'); saveGame(); location.reload(); }}>{localStorage.getItem('ic2.mode') === '2d' ? '2D' : '3D'}</button></div>
+      <div className="muted small pad">Tap or click to walk. Hold to keep walking. Tap people, mechas and glints to interact. WASD works on a keyboard. Mouse wheel zooms.</div>
       <div className="irow"><div className="irow-main"><b>New game</b><span className="muted small">Erases this save.</span></div>
         {confirm ? <button className="btn small danger" onClick={() => { wipeSave(); location.reload(); }}>Erase</button> : <button className="btn small" onClick={() => setConfirm(true)}>Reset</button>}
       </div>

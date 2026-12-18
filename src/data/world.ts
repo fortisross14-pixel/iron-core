@@ -5,7 +5,7 @@
  */
 
 export type ZoneId = 'ironhaven' | 'scrapfields' | 'stormroad' | 'voltspire';
-export type PropKind = 'tree' | 'deadtree' | 'rock' | 'scrap' | 'crate' | 'pylon' | 'lamp' | 'barrel' | 'bush' | 'stack' | 'gear' | 'cliff';
+export type PropKind = 'tree' | 'deadtree' | 'rock' | 'scrap' | 'crate' | 'pylon' | 'lamp' | 'barrel' | 'bush' | 'stack' | 'gear' | 'cliff' | 'wall';
 export type BuildingAction = 'home' | 'shop' | 'tournament' | 'storage' | 'clinic' | 'none';
 
 export interface Look {
@@ -110,7 +110,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     id: 'ironhaven', name: 'Ironhaven', subtitle: 'Foundry Village', kind: 'town',
     w: 34, h: 26, seed: 11, dark: 0.25,
     ground: ['#3a2f26', '#463829', '#6b5843', '#1d3346'],
-    border: 'stack',
+    border: 'wall',
     roads: [
       { pts: [[3, 12], [33, 12]], w: 2 },
       { pts: [[5, 9], [5, 12]], w: 1 }, { pts: [[13, 9], [13, 12]], w: 1 }, { pts: [[21, 9], [21, 12]], w: 1 },
@@ -120,7 +120,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     scatter: [{ kind: 'barrel', density: 0.012 }, { kind: 'scrap', density: 0.01 }, { kind: 'deadtree', density: 0.008 }, { kind: 'crate', density: 0.008 }],
     props: [
       { kind: 'lamp', x: 9, y: 10 }, { kind: 'lamp', x: 18, y: 10 }, { kind: 'lamp', x: 25, y: 10 }, { kind: 'lamp', x: 31, y: 10 },
-      { kind: 'lamp', x: 14, y: 23 }, { kind: 'lamp', x: 19, y: 23 }, { kind: 'gear', x: 8, y: 17 }, { kind: 'gear', x: 23, y: 15 },
+      { kind: 'lamp', x: 14, y: 23 }, { kind: 'lamp', x: 19, y: 23 }, { kind: 'gear', x: 8, y: 17 }, { kind: 'gear', x: 23, y: 15 }, { kind: 'stack', x: 26, y: 14 }, { kind: 'stack', x: 30, y: 14 },
     ],
     buildings: [
       { id: 'home', label: 'HOME', x: 3, y: 4, w: 5, h: 5, action: 'home', roof: '#5a2f22', wall: '#6d5a48' },
@@ -219,7 +219,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     id: 'voltspire', name: 'Voltspire', subtitle: 'Storm Town', kind: 'town',
     w: 36, h: 28, seed: 53, dark: 0.35,
     ground: ['#2a2d33', '#323640', '#565a63', '#18283a'],
-    border: 'pylon',
+    border: 'wall',
     roads: [
       { pts: [[0, 13], [33, 13]], w: 2 },
       { pts: [[7, 9], [7, 13]], w: 1 }, { pts: [[17, 8], [17, 13]], w: 1 }, { pts: [[28, 9], [28, 13]], w: 1 },
