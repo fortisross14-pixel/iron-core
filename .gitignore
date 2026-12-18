@@ -12,3 +12,4 @@ dist-ssr
 public/assets/
 *.tsbuildinfo
 .cache/
+__pycache__/
