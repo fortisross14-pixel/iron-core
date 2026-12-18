@@ -301,3 +301,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 .qtrack.on { color: #ffb000; font-weight: 700; }
 .card-pick { display: flex; gap: .5rem; flex-wrap: wrap; }
 .tracker-hint { grid-column: 2; font-size: .62rem; opacity: .45; }
+
+/* 3D fight arena */
+.b-stage { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+.float.float3d { margin-top: -40px; }

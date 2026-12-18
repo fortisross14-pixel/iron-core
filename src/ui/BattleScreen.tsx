@@ -4,12 +4,14 @@ import { runTurn, forcedSwitch, activeE, activeP, captureChance, damageFor, canU
 import { maxHp, mechaName, species, alive, MAX_ENERGY, type Mecha } from '../game/mecha';
 import { MOVES, STATUS_INFO } from '../data/moves';
 import { ITEMS, type ItemId } from '../data/items';
-import { MechaArt, PersonArt, TypeBadge } from './Art';
-import { TYPE_COLOR, artUrl, hasArt } from '../engine/assets';
+import { TypeBadge } from './Art';
+import { TYPE_COLOR, artUrl } from '../engine/assets';
 import { getEffectiveness, effectivenessLabel } from '../data/types';
 import { RARITY_INFO } from '../data/models';
 import { sfx } from '../engine/audio';
 import { W } from '../world/runtime';
+import { ZONES } from '../data/world';
+import { BattleStage } from '../world3d/BattleStage';
 
 type Side = 'p' | 'e';
 interface Disp { hp: number; max: number; energy: number; status: string | null; m: Mecha }
@@ -27,25 +29,37 @@ export function BattleScreen() {
   const [msg, setMsg] = useState(() => ctx.foe ? `${ctx.foe.name} wants to fight!` : `A wild ${species(activeE(b)).surname} attacks!`);
   const [busy, setBusy] = useState(true);
   const [panel, setPanel] = useState<'moves' | 'bag' | 'switch' | 'bind' | 'force'>('moves');
-  const [anim, setAnim] = useState<Record<string, string>>({ p: 'enter', e: 'enter' });
   const [floats, setFloats] = useState<Float[]>([]);
-  const [shake, setShake] = useState(0);
   const [result, setResult] = useState<null | 'win' | 'lose' | 'run' | 'capture'>(null);
-  const [capture, setCapture] = useState<null | { shakes: number; stage: 'fly' | 'shake' | 'done' | 'fail'; n: number }>(null);
   const [summary, setSummary] = useState<string[]>([]);
   const floatId = useRef(0);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<BattleStage | null>(null);
+  const lastType = useRef<string>('physical');
+  const [, setTick] = useState(0);
 
-  useEffect(() => { (async () => { await wait(900); setAnim({}); setBusy(false); })(); }, []);
+  // the 3D arena lives for the whole fight
+  useEffect(() => {
+    const zone = ZONES[W.zone as keyof typeof ZONES];
+    const st = new BattleStage(canvasRef.current!, { ground: zone?.ground?.[0] ?? '#3a2f26', accent: b.kind === 'tournament' ? '#ffb000' : '#ff7a2f', arena: b.kind === 'tournament', reduceShake: !!G.reduceShake });
+    stageRef.current = st;
+    st.setFighter('e', activeE(b).species);
+    st.setFighter('p', activeP(b).species);
+    st.setTrainer(ctx.foe?.look ?? null);
+    const onR = () => { st.resize(); setTick(t => t + 1); };
+    window.addEventListener('resize', onR);
+    return () => { window.removeEventListener('resize', onR); st.dispose(); stageRef.current = null; };
+  }, []);
+  const stage = () => stageRef.current;
+
+  useEffect(() => { (async () => { await wait(900); setBusy(false); })(); }, []);
 
   const pop = (side: Side, text: string, color: string) => {
     const id = floatId.current++;
     setFloats(f => [...f, { id, side, text, color }]);
     setTimeout(() => setFloats(f => f.filter(x => x.id !== id)), 1000);
   };
-  const flash = (side: Side, cls: string, ms = 420) => {
-    setAnim(a => ({ ...a, [side]: cls }));
-    setTimeout(() => setAnim(a => (a[side] === cls ? { ...a, [side]: '' } : a)), ms);
-  };
+
 
   async function play(evs: BattleEvent[]) {
     setBusy(true);
@@ -57,35 +71,36 @@ export function BattleScreen() {
           const user = ev.side === 'p' ? activeP(b) : activeE(b);
           const mv = MOVES[ev.move];
           setMsg(`${mechaName(user)} used ${mv.name}!`);
-          flash(ev.side, mv.power ? 'lunge' : 'charge', 380);
-          await wait(420);
+          lastType.current = mv.type;
+          await (stage()?.attack(ev.side, mv.type as never, mv.power) ?? wait(420));
           break;
         }
         case 'hit': {
           const set = ev.side === 'p' ? setPd : setEd;
           set(d => ({ ...d, hp: ev.hp }));
           const big = ev.crit || ev.eff >= 1.5;
-          flash(ev.side, 'hurt', 360);
+          stage()?.hurt(ev.side, lastType.current as never, ev.eff >= 1.35, ev.crit);
           pop(ev.side, `-${ev.dmg}${ev.crit ? '!' : ''}`, ev.crit ? '#ffe14a' : ev.eff >= 1.5 ? '#ff7a2f' : ev.eff < 1 ? '#9aa' : '#fff');
           sfx(ev.crit ? 'crit' : ev.eff < 1 ? 'weak' : 'hit');
-          if (big && !G.reduceShake) { setShake(s => s + 1); }
+          void big;
           const lab = effectivenessLabel(ev.eff);
           await wait(380);
           if (ev.crit) { setMsg('Critical hit!'); await wait(500); }
           if (lab) { setMsg(lab === 'RESISTED' ? 'Not very effective…' : 'Super effective!'); await wait(560); }
           break;
         }
-        case 'miss': setMsg('It missed!'); sfx('miss'); pop(ev.side, 'MISS', '#9aa'); await wait(600); break;
+        case 'miss': stage()?.miss(ev.side); setMsg('It missed!'); sfx('miss'); pop(ev.side, 'MISS', '#9aa'); await wait(600); break;
         case 'heal': {
           const set = ev.side === 'p' ? setPd : setEd;
           set(d => ({ ...d, hp: ev.hp }));
-          if (ev.amount > 0) { pop(ev.side, `+${ev.amount}`, '#7fd04b'); sfx('heal'); await wait(500); }
+          if (ev.amount > 0) { stage()?.heal(ev.side); pop(ev.side, `+${ev.amount}`, '#7fd04b'); sfx('heal'); await wait(500); }
           break;
         }
         case 'energy': (ev.side === 'p' ? setPd : setEd)(d => ({ ...d, energy: ev.energy })); break;
         case 'status': {
           (ev.side === 'p' ? setPd : setEd)(d => ({ ...d, status: ev.status }));
           if (ev.status) {
+            stage()?.status(ev.side, parseInt(STATUS_INFO[ev.status as keyof typeof STATUS_INFO].color.slice(1), 16));
             const m = ev.side === 'p' ? activeP(b) : activeE(b);
             setMsg(`${mechaName(m)} is affected by ${STATUS_INFO[ev.status as keyof typeof STATUS_INFO].name}!`);
             await wait(650);
@@ -94,7 +109,7 @@ export function BattleScreen() {
         }
         case 'faint': {
           const m = ev.side === 'p' ? activeP(b) : activeE(b);
-          setAnim(a => ({ ...a, [ev.side]: 'faint' }));
+          stage()?.faint(ev.side);
           sfx('faint');
           setMsg(`${mechaName(m)} is down!`);
           await wait(1000);
@@ -103,21 +118,19 @@ export function BattleScreen() {
         case 'send': {
           if (ev.side === 'p') { setPd(snap(activeP(b))); setMsg(`Go, ${mechaName(activeP(b))}!`); }
           else { setEd(snap(activeE(b))); setMsg(`${ctx.foe?.name ?? 'Foe'} sends ${mechaName(activeE(b))}!`); }
-          setAnim(a => ({ ...a, [ev.side]: 'enter' }));
+          stage()?.setFighter(ev.side, (ev.side === 'p' ? activeP(b) : activeE(b)).species);
           sfx('throw');
           await wait(800);
-          setAnim(a => ({ ...a, [ev.side]: '' }));
           break;
         }
         case 'throw': {
           sfx('throw');
           setMsg(`You throw a ${ITEMS[ev.item].name}!`);
-          setCapture({ shakes: ev.shakes, stage: 'fly', n: 0 });
-          await wait(650);
-          setCapture({ shakes: ev.shakes, stage: 'shake', n: 0 });
-          for (let i = 0; i < Math.min(ev.shakes, 3); i++) { setCapture({ shakes: ev.shakes, stage: 'shake', n: i + 1 }); sfx('shake'); await wait(650); }
-          if (ev.success) { setCapture({ shakes: 3, stage: 'done', n: 3 }); sfx('caught'); setMsg(`Bound ${mechaName(activeE(b))}!`); await wait(1000); }
-          else { setCapture({ shakes: ev.shakes, stage: 'fail', n: 0 }); sfx('escape'); setMsg('It broke free!'); await wait(700); setCapture(null); }
+          const n = Math.min(ev.shakes, 3);
+          for (let i = 0; i < n; i++) setTimeout(() => sfx('shake'), 950 + i * 650 + 250);
+          await (stage()?.capture(ev.shakes, ev.success) ?? wait(1500));
+          if (ev.success) { sfx('caught'); setMsg(`Bound ${mechaName(activeE(b))}!`); await wait(1000); }
+          else { sfx('escape'); setMsg('It broke free!'); await wait(700); }
           break;
         }
         case 'xp': {
@@ -168,35 +181,19 @@ export function BattleScreen() {
   const bg = artUrl(bgKey);
 
   return (
-    <div className={`battle ${shake % 2 ? 'shake-a' : shake ? 'shake-b' : ''}`} style={bg ? { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.65)), url(${bg})` } : undefined} data-zone={W.zone}>
+    <div className="battle" style={bg ? { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.65)), url(${bg})` } : undefined} data-zone={W.zone}>
       <div className="battle-title">{b.title}</div>
 
-      {/* enemy */}
+      <canvas ref={canvasRef} className="b-stage" />
       <div className="b-plate b-plate-e">
         <Plate d={ed} side="e" />
         <Pips list={b.enemies} active={b.ei} />
-      </div>
-      <div className={`b-sprite b-sprite-e ${anim.e ?? ''}`}>
-        <div className="platform" style={{ boxShadow: `0 0 60px ${TYPE_COLOR[eType]}55` }} />
-        {capture && capture.stage !== 'fail' ? (
-          <div className={`bind-core ${capture.stage} n${capture.n}`} />
-        ) : (
-          <BattleArt sp={e.species} />
-        )}
-        {floats.filter(f => f.side === 'e').map(f => <div key={f.id} className="float" style={{ color: f.color }}>{f.text}</div>)}
-      </div>
-      {ctx.foe?.look && <PersonArt id={ctx.foe.look} className="foe-person" />}
-
-      {/* player */}
-      <div className={`b-sprite b-sprite-p ${anim.p ?? ''}`}>
-        <div className="platform" style={{ boxShadow: `0 0 60px ${TYPE_COLOR[pType]}55` }} />
-        <BattleArt sp={p.species} flip />
-        {floats.filter(f => f.side === 'p').map(f => <div key={f.id} className="float" style={{ color: f.color }}>{f.text}</div>)}
       </div>
       <div className="b-plate b-plate-p">
         <Plate d={pd} side="p" />
         <Pips list={b.party} active={b.pi} />
       </div>
+      {floats.map(f => { const a = stage()?.anchor(f.side); return a ? <div key={f.id} className="float float3d" style={{ color: f.color, left: a.x, top: a.y }}>{f.text}</div> : null; })}
 
       {/* bottom panel */}
       <div className="b-panel">
@@ -310,9 +307,3 @@ function SubList({ items, onBack, empty }: { items: { key: string; label: string
 }
 
 /** Cut-out sprite if it exists; otherwise the card painting in a holo frame; otherwise the placeholder robot. */
-function BattleArt({ sp, flip }: { sp: string; flip?: boolean }) {
-  if (!hasArt(`mechas/${sp}`) && hasArt(`cards/${sp}`)) {
-    return <div className="holo" style={{ ['--tc' as any]: TYPE_COLOR[species(sp).type] }}><MechaArt sp={sp} kind="card" className="holo-img" /></div>;
-  }
-  return <MechaArt sp={sp} className={`sprite-img ${flip ? 'flip' : ''}`} />;
-}
