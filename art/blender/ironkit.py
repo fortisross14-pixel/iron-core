@@ -40,6 +40,9 @@ def _mat(key, color, metallic, rough, emit=0.0):
     if emit:
         b.inputs['Emission Color'].default_value = _hex(color)
         b.inputs['Emission Strength'].default_value = emit
+    m.diffuse_color = _hex(color)        # colour shown in the preview picture
+    m.metallic = metallic
+    m.roughness = rough
     _mats[k] = m
     return m
 

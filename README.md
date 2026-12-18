@@ -24,8 +24,10 @@ Side quests: Grub Problem, Lost Cargo, Spark Hunt, Collector's Pride.
 
 ## For the art model (ChatGPT)
 
-Read **`art/ART_GUIDE.md`**, then work through **`art/ASSET_LIST.md`**. Drop 3D models into
-`art/models/<folder>/<id>.glb` and pictures into `art/<folder>/<id>.png`. Nothing else to edit.
+Read **`art/ART_GUIDE.md`**, then work through **`art/ASSET_LIST.md`**. 3D models are short
+Blender Python scripts in `art/blender/<folder>/<id>.py` (helpers in `art/blender/ironkit.py`);
+the build runs Blender, puts the low-poly model in the game and saves a preview to
+`art/previews/`. Pictures go in `art/<folder>/<id>.png`. Nothing else to edit.
 
 ## For Claude (code)
 
@@ -37,9 +39,10 @@ npm run build    # art + typecheck + production build (CI does this)
 
 ```
 art/                 source art from the art model (+ ART_GUIDE.md, ASSET_LIST.md)
-art/models/          .glb models: characters/, mechas/, props/, buildings/
-scripts/art.ts       art pipeline: pictures -> cleaned webp; .glb -> optimized (webp textures,
-                     meshopt); writes public/assets/manifest.json; rewrites ASSET_LIST.md
+art/blender/         model scripts (+ ironkit.py helpers); art/models/ = optional hand-made .glb
+scripts/art.ts       art pipeline: pictures -> cleaned webp; Blender scripts -> .glb + preview
+                     (scripts/blender_build.py, needs `blender` on PATH; CI installs it);
+                     .glb -> optimized; writes manifest.json; rewrites ASSET_LIST.md
 src/data/            content: models.ts (99 mechas), moves, items, world.ts (zones, people,
                      spawns), quests, tournaments, artHooks.ts (per-mecha art direction)
 src/game/            rules: mecha.ts (stats/XP), battle.ts (turn engine), store.ts (save,

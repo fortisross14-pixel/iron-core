@@ -241,7 +241,7 @@ export class World3D {
         if (!r || this.views.get(id) !== v) return;
         holder.remove(inner);
         holder.add(r.obj);
-        v.inner = r.obj; v.rig = undefined;
+        v.inner = r.obj; v.rig = r.rig;
         if (r.mixer) {
           v.mixer = r.mixer;
           const idle = findClip(r.clips, 'idle', 'stand') ?? r.clips[0];

@@ -5,12 +5,16 @@
  * 2. Cleans them: removes flat green/magenta/white backgrounds on cut-out
  *    folders, trims empty borders, resizes, converts to .webp
  * 3. Writes them to public/assets/<folder>/<name>.webp + public/assets/manifest.json
- * 3b. Copies 3D models from /art/models/<folder>/<name>.glb to public/assets/models/...
+ * 3b. 3D models: builds every Blender script /art/blender/<folder>/<id>.py with Blender
+ *     (headless, see scripts/blender_build.py) and writes a preview picture of each to
+ *     /art/previews/<folder>/<id>.jpg. Hand-made /art/models/<folder>/<id>.glb files win
+ *     over scripts. Every model is optimized into public/assets/models/...
  * 4. Rewrites art/ASSET_LIST.md: every picture the game can use, with ✅/⬜ status.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import sharp from 'sharp';
 import { MODEL_LIST, MODELS } from '../src/data/models';
 import { ZONE_LIST } from '../src/data/world';
@@ -20,6 +24,9 @@ import { DESIGN_HOOKS, TYPE_SIG } from '../src/data/artHooks';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SRC = path.join(ROOT, 'art');
 const OUT = path.join(ROOT, 'public', 'assets');
+const CACHE = path.join(ROOT, '.cache', 'blender');
+/** Low-poly triangle budgets per model folder. */
+const TRI_BUDGET: Record<string, number> = { mechas: 4000, characters: 3000, props: 1500, buildings: 6000 };
 
 type Fit = { cutout: boolean; maxW: number; maxH: number; cover?: [number, number] };
 const FOLDERS: Record<string, Fit> = {
@@ -110,7 +117,7 @@ async function optimizeGlb(src: string, dst: string) {
 }
 
 // ------------------------------------------------------------------ the plan (what the game can use)
-interface Need { key: string; prio: 1 | 2 | 3; what: string; ext: 'glb' | 'png' }
+interface Need { key: string; prio: 1 | 2 | 3; what: string; ext: 'py' | 'png' }
 const MODEL_DIRS = ['mechas', 'characters', 'props', 'buildings'];
 
 function plan(): Need[] {
@@ -152,10 +159,10 @@ function plan(): Need[] {
   };
 
   // PRIORITY 1 — 3D models for Chapter 1 + the 2D bits the 3D world still uses
-  for (const p of people) needs.push({ key: `models/characters/${p.id}`, prio: 1, ext: 'glb', what: p.what });
-  for (const id of ch1) needs.push({ key: `models/mechas/${id}`, prio: 1, ext: 'glb', what: mech(id) });
-  for (const [k, v] of Object.entries(props)) needs.push({ key: `models/props/${k}`, prio: 1, ext: 'glb', what: v + '.' });
-  for (const z of ZONE_LIST) for (const b of z.buildings) needs.push({ key: `models/buildings/${b.id}`, prio: 1, ext: 'glb', what: `${b.label} in ${z.name}. Footprint ${b.w}×${b.h} m. Roof ${b.roof}, walls ${b.wall}. Door at front center. No sign text (the game adds it).` });
+  for (const p of people) needs.push({ key: `models/characters/${p.id}`, prio: 1, ext: 'py', what: p.what });
+  for (const id of ch1) needs.push({ key: `models/mechas/${id}`, prio: 1, ext: 'py', what: mech(id) });
+  for (const [k, v] of Object.entries(props)) needs.push({ key: `models/props/${k}`, prio: 1, ext: 'py', what: v + '.' });
+  for (const z of ZONE_LIST) for (const b of z.buildings) needs.push({ key: `models/buildings/${b.id}`, prio: 1, ext: 'py', what: `${b.label} in ${z.name}. Footprint ${b.w}×${b.h} m. Roof ${b.roof}, walls ${b.wall}. Door at front center. No sign text (the game adds it).` });
   for (const id of ch1) needs.push({ key: `cards/${id}`, prio: 1, ext: 'png', what: `${MODELS[id].surname} card art — same design as its 3D model.` });
   for (const z of ZONE_LIST) {
     needs.push({ key: `tiles/${z.id}_ground`, prio: 1, ext: 'png', what: `Seamless ground texture, straight top-down, ${zoneWhat[z.id]}.` });
@@ -170,17 +177,17 @@ function plan(): Need[] {
   needs.push({ key: 'backgrounds/arena', prio: 2, ext: 'png', what: 'Tournament arena: iron ring floor, floodlights, crowd silhouettes behind railings, banners.' });
   // PRIORITY 3 — the rest of the dex
   for (const m of MODEL_LIST) if (!ch1.has(m.id)) {
-    needs.push({ key: `models/mechas/${m.id}`, prio: 3, ext: 'glb', what: mech(m.id) });
+    needs.push({ key: `models/mechas/${m.id}`, prio: 3, ext: 'py', what: mech(m.id) });
     needs.push({ key: `cards/${m.id}`, prio: 3, ext: 'png', what: `${m.surname} card art — same design as its 3D model.` });
   }
   return needs;
 }
 
 const FORMAT: Record<string, string> = {
-  'models/characters': '.glb · ~1.7 m tall human · ≤ 20k triangles · rig + idle/walk clips if you can',
-  'models/mechas': '.glb · ≤ 25k triangles · glowing eyes/core as emissive · rig + idle/walk clips if you can',
-  'models/props': '.glb · ≤ 5k triangles · base on the ground',
-  'models/buildings': '.glb · ≤ 30k triangles · front (door side) faces +Z',
+  'models/characters': 'Blender script · ≈1.7 m tall · ≤ 3,000 triangles · joints legL/legR/armL/armR/head/body',
+  'models/mechas': 'Blender script · ≤ 4,000 triangles · glowing eyes/core · joints leg*/arm*/head/body',
+  'models/props': 'Blender script · ≤ 1,500 triangles · base on the ground',
+  'models/buildings': 'Blender script · ≤ 6,000 triangles · footprint in metres, door side faces front (−Y)',
   cards: 'image 1024×1536 · full illustration with scene background · no text/frame',
   tiles: 'image 1024×1024 · straight top-down, flat even light, seamless, no objects/shadows',
   characters: 'image 1024×1536 · head and shoulders to full body · transparent bg (or flat #00FF00)',
@@ -210,28 +217,98 @@ async function main() {
       catch (e) { console.warn(`  ! could not process ${key}: ${(e as Error).message}`); }
     }
   }
-  // 3D models (.glb copied as-is)
+  // 3D models: Blender scripts -> .glb (+ preview), then hand-made .glb files override
+  const status: Record<string, string> = {};   // key -> short note for ASSET_LIST
+  const sources = new Map<string, string>();   // key -> .glb to optimize
+  const scripts: { key: string; file: string; sub: string; name: string }[] = [];
+  for (const sub of MODEL_DIRS) {
+    const dir = path.join(SRC, 'blender', sub);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir)) if (/\.py$/i.test(file)) {
+      const name = path.parse(file).name.toLowerCase();
+      scripts.push({ key: `models/${sub}/${name}`, file: path.join(dir, file), sub, name });
+    }
+  }
+  if (scripts.length) {
+    const kitHash = hashOf(path.join(SRC, 'blender', 'ironkit.py')) + hashOf(path.join(ROOT, 'scripts', 'blender_build.py'));
+    const hashFile = path.join(CACHE, 'hashes.json');
+    const hashes: Record<string, string> = fs.existsSync(hashFile) ? JSON.parse(fs.readFileSync(hashFile, 'utf8')) : {};
+    const reportFile = path.join(CACHE, 'report.json');
+    const oldReport: Record<string, { ok: boolean; error?: string; tris?: number }> = fs.existsSync(reportFile) ? JSON.parse(fs.readFileSync(reportFile, 'utf8')) : {};
+    const want = (s: typeof scripts[0]) => hashOf(s.file) + kitHash;
+    const stale = scripts.filter(s => hashes[s.key] !== want(s) || !fs.existsSync(path.join(CACHE, s.sub, s.name + '.glb')) && oldReport[s.key]?.ok !== false);
+    const hasBlender = spawnSync('blender', ['--version'], { stdio: 'ignore' }).status === 0;
+    let report = oldReport;
+    if (stale.length && !hasBlender) {
+      warnings.push(`Blender is not installed on this machine, so ${stale.length} model script(s) were not built here. The online build (GitHub) builds them.`);
+    } else if (stale.length) {
+      console.log(`art: building ${stale.length} Blender model(s)…`);
+      const tmp = path.join(CACHE, 'run');
+      fs.rmSync(tmp, { recursive: true, force: true });
+      const r = spawnSync('blender', ['-b', '--factory-startup', '-P', path.join(ROOT, 'scripts', 'blender_build.py'), '--',
+        path.join(SRC, 'blender'), tmp, path.join(tmp, 'prev'), ...stale.map(s => s.key)], { encoding: 'utf8', maxBuffer: 64 << 20 });
+      const runReport = fs.existsSync(path.join(tmp, 'report.json')) ? JSON.parse(fs.readFileSync(path.join(tmp, 'report.json'), 'utf8')) : {};
+      if (r.status !== 0 && !Object.keys(runReport).length) warnings.push(`Blender crashed while building models: ${(r.stderr || r.stdout || '').trim().split('\n').pop()?.slice(0, 160)}`);
+      report = { ...oldReport };
+      for (const s of stale) {
+        const rep = runReport[s.key];
+        if (!rep) continue;
+        report[s.key] = rep;
+        hashes[s.key] = want(s);
+        fs.mkdirSync(path.join(CACHE, s.sub), { recursive: true });
+        const glb = path.join(tmp, s.sub, s.name + '.glb');
+        if (rep.ok && fs.existsSync(glb)) fs.copyFileSync(glb, path.join(CACHE, s.sub, s.name + '.glb'));
+        else fs.rmSync(path.join(CACHE, s.sub, s.name + '.glb'), { force: true });
+        const png = path.join(tmp, 'prev', s.sub, s.name + '.png');
+        if (fs.existsSync(png)) {
+          fs.mkdirSync(path.join(SRC, 'previews', s.sub), { recursive: true });
+          await sharp(png).resize(384).jpeg({ quality: 82 }).toFile(path.join(SRC, 'previews', s.sub, s.name + '.jpg'));
+        }
+      }
+      fs.writeFileSync(hashFile, JSON.stringify(hashes));
+      fs.writeFileSync(reportFile, JSON.stringify(report));
+    }
+    for (const s of scripts) {
+      const rep = report[s.key];
+      const glb = path.join(CACHE, s.sub, s.name + '.glb');
+      if (rep && !rep.ok) {
+        status[s.key] = `❌ ${rep.error}`;
+        warnings.push(`\`art/blender/${s.sub}/${s.name}.py\` failed: ${rep.error}`);
+      } else if (rep?.ok && fs.existsSync(glb)) {
+        sources.set(s.key, glb);
+        const over = rep.tris! > TRI_BUDGET[s.sub];
+        status[s.key] = `${rep.tris} tris${over ? ' ⚠️ over budget' : ''} · [preview](previews/${s.sub}/${s.name}.jpg)`;
+        if (over) warnings.push(`\`art/blender/${s.sub}/${s.name}.py\` has ${rep.tris} triangles (budget ${TRI_BUDGET[s.sub]}) — use fewer sides/details`);
+      } else status[s.key] = '📝 script saved, not built yet';
+    }
+  }
+  // previews of scripts that were deleted
+  const live = new Set(scripts.map(s => `${s.sub}/${s.name}.jpg`));
+  for (const sub of MODEL_DIRS) {
+    const pd = path.join(SRC, 'previews', sub);
+    if (fs.existsSync(pd)) for (const f of fs.readdirSync(pd)) if (f.endsWith('.jpg') && !live.has(`${sub}/${f}`)) fs.rmSync(path.join(pd, f));
+  }
   for (const sub of MODEL_DIRS) {
     const dir = path.join(SRC, 'models', sub);
     if (!fs.existsSync(dir)) continue;
     for (const file of fs.readdirSync(dir)) {
       if (!/\.glb$/i.test(file)) { if (/\.(gltf|fbx|obj|blend)$/i.test(file)) warnings.push(`\`art/models/${sub}/${file}\` must be exported as .glb`); continue; }
-      const name = path.parse(file).name.toLowerCase();
-      const key = `models/${sub}/${name}`;
-      const src = path.join(dir, file);
-      const mb = fs.statSync(src).size / 1e6;
-      if (mb > 20) warnings.push(`\`art/${key}.glb\` is ${mb.toFixed(1)} MB — please keep source models under 20 MB (Decimate in Blender)`);
-      const outRel = `${key}.glb?v=${hashOf(src)}`;
-      fs.mkdirSync(path.join(OUT, 'models', sub), { recursive: true });
-      if (!(prev[key] === outRel && fs.existsSync(path.join(OUT, `${key}.glb`)))) {
-        try { await optimizeGlb(src, path.join(OUT, `${key}.glb`)); }
-        catch (e) { warnings.push(`\`art/${key}.glb\` could not be optimized (${(e as Error).message.slice(0, 80)}) — copied as-is`); fs.copyFileSync(src, path.join(OUT, `${key}.glb`)); }
-        const outMb = fs.statSync(path.join(OUT, `${key}.glb`)).size / 1e6;
-        if (outMb > 4) warnings.push(`\`art/${key}.glb\` is still ${outMb.toFixed(1)} MB after optimizing — too many triangles, please decimate`);
-        made++;
-      } else kept++;
-      manifest[key] = outRel;
+      const key = `models/${sub}/${path.parse(file).name.toLowerCase()}`;
+      sources.set(key, path.join(dir, file));
+      status[key] = 'hand-made .glb';
     }
+  }
+  for (const [key, src] of sources) {
+    const mb = fs.statSync(src).size / 1e6;
+    if (mb > 20) warnings.push(`\`${path.relative(ROOT, src)}\` is ${mb.toFixed(1)} MB — far too heavy for a low-poly model`);
+    const outRel = `${key}.glb?v=${hashOf(src)}`;
+    fs.mkdirSync(path.dirname(path.join(OUT, key)), { recursive: true });
+    if (!(prev[key] === outRel && fs.existsSync(path.join(OUT, `${key}.glb`)))) {
+      try { await optimizeGlb(src, path.join(OUT, `${key}.glb`)); }
+      catch (e) { warnings.push(`\`${key}\` could not be optimized (${(e as Error).message.slice(0, 80)}) — copied as-is`); fs.copyFileSync(src, path.join(OUT, `${key}.glb`)); }
+      made++;
+    } else kept++;
+    manifest[key] = outRel;
   }
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(prevPath, JSON.stringify({ files: manifest }, null, 0));
@@ -243,7 +320,7 @@ async function main() {
   const done = needs.filter(n => manifest[n.key]).length;
   const L: string[] = [];
   L.push('# Asset list (auto-generated — do not edit)', '');
-  L.push(`Generated by \`npm run art\`. **${done} / ${needs.length} done.** ✅ = file found, ⬜ = still needed. Read \`art/ART_GUIDE.md\` first.`, '');
+  L.push(`Generated by \`npm run art\`. **${done} / ${needs.length} done.** ✅ = in the game, ⬜ = still needed, ❌ = script error (see Build column). Read \`art/ART_GUIDE.md\` first.`, '');
   for (const u of unknown) warnings.push(`\`${u}\` is not used by the game — check the spelling`);
   if (warnings.length) L.push('> ⚠️ ' + warnings.join('  \n> ⚠️ '), '');
   const titles = { 1: '## PRIORITY 1 — Chapter 1 in 3D (do these first)', 2: '## PRIORITY 2 — 2D pictures for menus and fight screens', 3: '## PRIORITY 3 — the rest of the dex (later chapters)' };
@@ -254,8 +331,13 @@ async function main() {
     for (const gname of groups) {
       const list = needs.filter(n => n.prio === prio && groupOf(n.key) === gname);
       const d = list.filter(n => manifest[n.key]).length;
-      L.push(`### ${gname} (${d}/${list.length}) — ${FORMAT[gname] ?? ''}`, '', '| | File | Subject |', '|---|---|---|');
-      for (const n of list) L.push(`| ${manifest[n.key] ? '✅' : '⬜'} | \`art/${n.key}.${n.ext}\` | ${n.what.replace(/\|/g, '/').replace(/\s+/g, ' ').trim()} |`);
+      const isModel = gname.startsWith('models/');
+      L.push(`### ${gname} (${d}/${list.length}) — ${FORMAT[gname] ?? ''}`, '', isModel ? '| | File | Subject | Build |' : '| | File | Subject |', isModel ? '|---|---|---|---|' : '|---|---|---|');
+      for (const n of list) {
+        const file = isModel ? `art/blender/${n.key.slice(7)}.py` : `art/${n.key}.${n.ext}`;
+        const mark = manifest[n.key] ? '✅' : status[n.key]?.startsWith('❌') ? '❌' : '⬜';
+        L.push(`| ${mark} | \`${file}\` | ${n.what.replace(/\|/g, '/').replace(/\s+/g, ' ').trim()} |${isModel ? ` ${(status[n.key] ?? '').replace(/\|/g, '/')} |` : ''}`);
+      }
       L.push('');
     }
   }

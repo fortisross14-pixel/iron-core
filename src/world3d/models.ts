@@ -37,7 +37,27 @@ function load(key: string) {
 export interface Fit { height?: number; width?: number }
 
 /** Resolves to a fitted instance of the model, or null when there is no file. */
-export async function instance(key: string, fit: Fit): Promise<{ obj: THREE.Object3D; mixer?: THREE.AnimationMixer; clips: THREE.AnimationClip[] } | null> {
+export interface NodeRig { body?: THREE.Object3D; legs: THREE.Object3D[]; arms: THREE.Object3D[]; head?: THREE.Object3D }
+
+// Joints named leg…, arm…, head…, body… (from the Blender scripts) become a simple rig the game animates.
+function rigOf(obj: THREE.Object3D): NodeRig | undefined {
+  const rig: NodeRig = { legs: [], arms: [] };
+  obj.traverse(o => {
+    if ((o as THREE.Mesh).isMesh || o === obj) return;
+    const n = o.name.toLowerCase();
+    if (/^leg/.test(n)) rig.legs.push(o);
+    else if (/^arm/.test(n)) rig.arms.push(o);
+    else if (/^head/.test(n)) rig.head ??= o;
+    else if (/^body/.test(n)) rig.body ??= o;
+  });
+  // alternate left/right so the walk swing reads as steps
+  const side = (o: THREE.Object3D) => o.position.x;
+  rig.legs.sort((a, b) => side(a) - side(b));
+  rig.arms.sort((a, b) => side(a) - side(b));
+  return rig.legs.length || rig.arms.length || rig.body || rig.head ? rig : undefined;
+}
+
+export async function instance(key: string, fit: Fit): Promise<{ obj: THREE.Object3D; mixer?: THREE.AnimationMixer; clips: THREE.AnimationClip[]; rig?: NodeRig } | null> {
   const src = await load(key);
   if (!src) return null;
   // measure the ORIGINAL (a fresh skinned clone has unposed bones and gives wrong bounds)
@@ -55,7 +75,7 @@ export async function instance(key: string, fit: Fit): Promise<{ obj: THREE.Obje
   wrap.add(fitG);
   let mixer: THREE.AnimationMixer | undefined;
   if (src.clips.length) mixer = new THREE.AnimationMixer(inner);
-  return { obj: wrap, mixer, clips: src.clips };
+  return { obj: wrap, mixer, clips: src.clips, rig: mixer ? undefined : rigOf(inner) };
 }
 
 export function findClip(clips: THREE.AnimationClip[], ...names: string[]) {
