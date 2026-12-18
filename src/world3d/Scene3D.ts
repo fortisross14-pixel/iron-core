@@ -242,7 +242,7 @@ export class World3D {
       case 'search': { const k = e.def.kind === 'crate' ? 'crate_loot' : 'scrap_loot'; return { key: `models/props/${k}`, h: PROP_HEIGHT[k], build: () => makeProp(k) }; }
       case 'loot': return { key: '', h: 0.4, build: () => makeLoot(e.item ? parseInt(ITEMS[e.item].color.slice(1), 16) : 0xffd24a) };
       case 'pedestal': return { key: `models/mechas/${e.sp}`, h: 1.2 * mechaScale(e.sp), build: () => makeMecha(e.sp) };
-      case 'station': return { key: 'models/props/crate', h: 1.1, build: () => makeProp('crate') };
+      case 'station': return { key: hasModel('models/props/storage_rack') ? 'models/props/storage_rack' : 'models/props/crate', h: hasModel('models/props/storage_rack') ? 1.8 : 1.1, build: () => makeProp('crate') };
     }
   }
 
@@ -616,7 +616,9 @@ export class World3D {
   }
 
   dispose() {
+    this.composer.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }
 

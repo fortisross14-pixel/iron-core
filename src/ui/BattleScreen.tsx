@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { G, S, emit, useGame } from '../game/store';
 import { runTurn, forcedSwitch, activeE, activeP, captureChance, damageFor, canUse, MAX_HEALS, regenOf, type BattleEvent, type Action } from '../game/battle';
-import { maxHp, mechaName, species, alive, MAX_ENERGY, type Mecha } from '../game/mecha';
+import { maxHp, mechaName, species, alive, stats, MAX_ENERGY, type Mecha } from '../game/mecha';
 import { MOVES, STATUS_INFO } from '../data/moves';
 import { ITEMS, type ItemId } from '../data/items';
 import { TypeBadge } from './Art';
@@ -32,6 +32,7 @@ export function BattleScreen() {
   const [floats, setFloats] = useState<Float[]>([]);
   const [result, setResult] = useState<null | 'win' | 'lose' | 'run' | 'capture'>(null);
   const [summary, setSummary] = useState<string[]>([]);
+  const [lvl, setLvl] = useState<null | { name: string; from: number; to: number; rows: [string, number, number][]; learned: string[]; done: () => void }>(null);
   const floatId = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<BattleStage | null>(null);
@@ -138,16 +139,19 @@ export function BattleScreen() {
           if (m === activeP(b) || ev.levels) lines.push(`${mechaName(m)} +${ev.amount} XP`);
           if (ev.levels) {
             sfx('levelup');
-            setMsg(`${mechaName(m)} reached LV ${ev.level}!`);
-            pop('p', `LV ${ev.level}`, '#ffd24a');
             lines.push(`${mechaName(m)} → LV ${ev.level}`);
-            if (m === activeP(b)) setPd(snap(m));
-            await wait(900);
-            for (const l of ev.learned) {
-              setMsg(`${mechaName(m)} learned ${MOVES[l].name}!`);
-              lines.push(`Learned ${MOVES[l].name}`);
-              await wait(900);
-            }
+            for (const l of ev.learned) lines.push(`Learned ${MOVES[l].name}`);
+            const active = m === activeP(b);
+            if (active) { setPd(snap(m)); stage()?.levelUp('p'); }
+            setMsg(`${mechaName(m)} reached LV ${ev.level}!`);
+            await wait(active ? 900 : 200);
+            // a proper moment: before/after stats and new moves, tap to continue
+            const prev = { ...m, level: ev.level - ev.levels };
+            const a = stats(prev), z = stats(m);
+            const rows: [string, number, number][] = [['HP', maxHp(prev), maxHp(m)], ['ATK', a.atk, z.atk], ['DEF', a.def, z.def], ['SPD', a.spd, z.spd], ['INT', a.int, z.int]];
+            await new Promise<void>(done => setLvl({ name: mechaName(m), from: ev.level - ev.levels, to: ev.level, rows, learned: ev.learned, done }));
+            setLvl(null);
+            stage()?.endFocus();
           }
           break;
         }
@@ -194,6 +198,29 @@ export function BattleScreen() {
         <Pips list={b.party} active={b.pi} />
       </div>
       {floats.map(f => { const a = stage()?.anchor(f.side); return a ? <div key={f.id} className="float float3d" style={{ color: f.color, left: a.x, top: a.y }}>{f.text}</div> : null; })}
+
+      {lvl && (
+        <div className="lvlup" onClick={() => { sfx('click'); lvl.done(); }}>
+          <div className="lvlup-card">
+            <div className="lvlup-title">LEVEL UP</div>
+            <div className="lvlup-name">{lvl.name}</div>
+            <div className="lvlup-lv"><span>LV {lvl.from}</span><b>→</b><span className="gold">LV {lvl.to}</span></div>
+            <div className="lvlup-stats">
+              {lvl.rows.map(([k, x, y], i) => (
+                <div key={k} className="lvlup-row" style={{ animationDelay: `${0.25 + i * 0.12}s` }}>
+                  <span className="muted">{k}</span><span>{Math.round(x)}</span><b className="lvlup-plus">+{Math.max(1, Math.round(y) - Math.round(x))}</b><span>{Math.round(y)}</span>
+                </div>
+              ))}
+            </div>
+            {lvl.learned.map(l => (
+              <div key={l} className="lvlup-move" style={{ borderColor: TYPE_COLOR[MOVES[l].type as keyof typeof TYPE_COLOR] ?? '#fff' }}>
+                <span className="muted small">NEW MOVE</span><b>{MOVES[l].name}</b><span className="muted small">{MOVES[l].desc}</span>
+              </div>
+            ))}
+            <div className="muted small lvlup-tap">tap to continue</div>
+          </div>
+        </div>
+      )}
 
       {/* bottom panel */}
       <div className="b-panel">

@@ -81,6 +81,11 @@ export class BattleStage {
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.12, 40), new THREE.MeshStandardMaterial({ color: new THREE.Color(opts.ground).multiplyScalar(1.35), roughness: 0.8, metalness: 0.2 }));
     disc.position.y = 0.06; disc.receiveShadow = true; sc.add(disc);
+    if (opts.arena && hasModel('models/props/arena')) instance('models/props/arena', { width: 9 }).then(r => {
+      if (!r) return;
+      r.obj.position.z = 4.5;   // models are fitted front-face at z=0; recentre
+      sc.add(r.obj); shadows(r.obj); disc.visible = false;
+    });
     const ring = new THREE.Mesh(new THREE.TorusGeometry(4.3, 0.04, 6, 64), new THREE.MeshBasicMaterial({ color: opts.accent }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.13; sc.add(ring);
     for (const s of ['p', 'e'] as Side[]) {
@@ -131,8 +136,10 @@ export class BattleStage {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    // free the GPU context right away: browsers only allow a handful, and running out blacks out the world view
+    this.composer.dispose();
     this.renderer.dispose();
-    this.scene.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
+    this.renderer.forceContextLoss();
   }
 
   /** screen position (CSS px) above a fighter's head, for damage numbers */
@@ -252,6 +259,23 @@ export class BattleStage {
     this.flashLight(p.clone().setY(1), 0x7fff6a, 8);
   }
 
+  /** golden pillar, spiralling sparks and rings while the camera pushes in on the mecha */
+  levelUp(side: Side) {
+    const f = this.f[side];
+    const at = POS[side];
+    if (f) f.anim = { kind: 'charge', t: 0, dur: 0.9 };
+    this.beam(at, 0xffd24a);
+    for (let i = 0; i < 3; i++) setTimeout(() => this.aura(at, 0xffd24a), i * 260);
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 6;
+      setTimeout(() => this.particle(at.clone().add(new THREE.Vector3(Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.8)), new THREE.Vector3(-Math.sin(a) * 0.8, 2.2, Math.cos(a) * 0.8), 0xffe680, 1.2, 0, 'ball', 0.8), i * 25);
+    }
+    this.flashLight(at.clone().setY(1.5), 0xffd24a, 30);
+    this.focus = { side, t: 0 };
+  }
+  endFocus() { this.focus = null; }
+  private focus: { side: Side; t: number } | null = null;
+
   status(side: Side, color: number) { this.aura(POS[side], color); }
 
   faint(side: Side) {
@@ -273,6 +297,7 @@ export class BattleStage {
     const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshStandardMaterial({ color: 0x2a2018, metalness: 0.8, roughness: 0.3, emissive: 0xffb000, emissiveIntensity: 0.6 }));
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.03, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffb000 }));
     core.add(shell, band);
+    if (hasModel('models/props/bind_core')) instance('models/props/bind_core', { height: 0.45 }).then(r => { if (r) { core.clear(); r.obj.position.y = -0.22; core.add(r.obj); } });
     shadows(core);
     this.scene.add(core);
     this.core = core;
@@ -473,8 +498,16 @@ export class BattleStage {
     // camera: slow drift + shake
     this.shakeT = Math.max(0, this.shakeT - dt);
     const sh = this.shakeT * 0.5;
-    this.camera.position.set(this.camBase.x + Math.sin(t * 0.25) * 0.3 + (Math.random() - 0.5) * sh, this.camBase.y + (Math.random() - 0.5) * sh, this.camBase.z);
-    this.camera.lookAt(this.look);
+    const cam = this.camBase.clone(), look = this.look.clone();
+    if (this.focus) {
+      this.focus.t = Math.min(1, this.focus.t + dt * 1.5);
+      const k = easeOut(this.focus.t);
+      const at = POS[this.focus.side];
+      look.lerp(at.clone().setY((this.f[this.focus.side]?.height ?? 1.3) * 0.6), k);
+      cam.lerp(at.clone().add(new THREE.Vector3(-1.2, 1.6, 3.6)), k * 0.75);
+    }
+    this.camera.position.set(cam.x + Math.sin(t * 0.25) * 0.3 + (Math.random() - 0.5) * sh, cam.y + (Math.random() - 0.5) * sh, cam.z);
+    this.camera.lookAt(look);
     this.composer.render(dt);
   }
 }
