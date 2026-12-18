@@ -99,15 +99,15 @@ After each build:
   Check the silhouette, that the front faces you, and that the glow is visible.
 - **The game itself:** https://fortisross14-pixel.github.io/iron-core/
 
-## 5. 2D pictures (cards, ground textures, portraits)
+## 5. 2D pictures (ground textures, cards, area art)
 
 | Folder | Used for | Generate at | Framing | Background |
 |---|---|---|---|---|
-| `art/cards/` | collectible card art (dex, starter pick, fight screen) | 1024×1536 | mecha in a dynamic pose, full scene behind | full scene |
-| `art/tiles/` | ground textures in the 3D world | 1024×1024 | straight top-down, flat even light, **seamless**, no objects or shadows | full texture |
-| `art/characters/` | dialog portraits | 1024×1536 | head and shoulders to full body | **transparent** (or flat #00FF00) |
-| `art/backgrounds/` | fight backdrops | 1536×1024 | wide scene, eye-level, empty ground in the lower half | full scene |
-| `art/zones/` | title art when entering an area | 1536×1024 | wide establishing shot | full scene |
+| `art/tiles/` | ground textures in the 3D world (most visible: do first) | 1024×1024 | straight top-down, flat even light, **seamless** (edges must tile), no objects or shadows | full texture |
+| `art/cards/` | collectible card art (Dex and collection only) | 1024×1536 | mecha in a dynamic pose, full scene behind, same design as its 3D model | full scene |
+| `art/zones/` | picture shown when entering an area, title screen | 1536×1024 | wide establishing shot | full scene |
+
+Do **not** make dialog portraits or fight backdrops: the game renders both from the 3D models.
 
 Save files as `.png`. The build resizes them and removes flat green backgrounds. No text in any picture.
 
