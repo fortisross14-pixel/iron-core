@@ -1,33 +1,66 @@
-# Sprouting: drooping seed-shaped helmet, mismatched salvage claws and saplings.
 from ironkit import *
-GREEN = metal('#566044', rough=0.8); BARK = metal('#534438'); DARK = metal('#282e28')
-PLATE = metal('#92917a', rough=0.75); LEAF = matte('#66883f'); SAP = glow('#b6f75c')
-body = joint('body', (0,0,0.72))
-ball(0.32,at=(0,0.07,0.99),scale=(1,0.8,1.1),detail=2,mat=GREEN,parent=body)
-cyl(0.17,0.20,at=(0,0,0.73),mat=DARK,parent=body)
-head=joint('head',(0,-0.10,1.10),parent=body)
-ball(0.28,at=(0,-0.15,1.26),scale=(0.95,0.95,1.2),detail=2,mat=PLATE,parent=head)
-wedge((0.35,0.31,0.30),at=(0,-0.29,1.22),rot=(0,0,180),mat=GREEN,parent=head)
-for x in (-0.09,0.09):
-    cyl(0.057,0.045,at=(x,-0.39,1.18),rot=(90,0,0),mat=DARK,parent=head)
-    ball(0.038,at=(x,-0.42,1.18),mat=SAP,parent=head)
-for z in (0.86,0.94,1.02):
-    box((0.23,0.035,0.023),at=(0,-0.20,z),mat=DARK,parent=body)
-for s,side in ((-1,'L'),(1,'R')):
-    arm=joint('arm'+side,(s*0.33,0,1.08),parent=body)
-    cyl(0.13,0.16,at=(s*0.35,0,1.10),rot=(0,90,0),mat=BARK,parent=arm)
-    ball(0.15,at=(s*0.41,0.01,1.12),scale=(1,1,0.7),mat=GREEN,parent=arm)
-    cyl(0.06,0.32,at=(s*0.43,-0.02,0.87),rot=(0,s*10,0),mat=DARK,parent=arm)
-    box((0.18,0.19,0.25),at=(s*0.46,-0.07,0.70),rot=(0,s*12,0),bevel=0.02,mat=PLATE if s==1 else BARK,parent=arm)
-    for i in (-1,1):
-        wedge((0.055,0.14,0.21),at=(s*0.46+i*0.07,-0.11,0.48),rot=(0,0,180),mat=DARK,parent=arm)
-    leg=joint('leg'+side,(s*0.18,0.06,0.72))
-    cyl(0.07,0.27,at=(s*0.20,0.08,0.56),rot=(0,s*12,0),mat=DARK,parent=leg)
-    ball(0.105,at=(s*0.23,-0.01,0.43),mat=BARK,parent=leg)
-    box((0.16,0.19,0.25),at=(s*0.23,0,0.28),rot=(12,0,0),mat=GREEN,parent=leg)
-    box((0.21,0.35,0.10),at=(s*0.23,-0.08,0.05),bevel=0.015,mat=PLATE,parent=leg)
-    cyl(0.023,0.43,at=(s*0.28,0.10,1.43),rot=(0,s*15,0),mat=BARK,parent=body)
+from mathutils import Vector
+from math import sin, cos, pi
+
+def strut(p, q, r, m, j, tip=None, n=8):
+    d = Vector(q) - Vector(p)
+    o = cyl(r, d.length, (Vector(p)+Vector(q))/2, mat=m, parent=j, r2=tip, sides=n)
+    o.rotation_euler = d.to_track_quat('Z','Y').to_euler()
+
+def shell(j, rings, m, n=12):
+    # Elliptical plate sections, swept forward from the spine.
+    o = cyl(1, 1, mat=m, parent=j)
+    mesh = o.data
+    mesh.clear_geometry()
+    v = [(x+w*sin(a), y-d*cos(a), z) for x,y,z,w,d in rings
+         for a in [(i+.5)*2*pi/n for i in range(n)]]
+    f = [(b+i,b+(i+1)%n,b+n+(i+1)%n,b+n+i)
+         for b in range(0,len(v)-n,n) for i in range(n)]
+    mesh.from_pydata(v, [], f+[tuple(reversed(range(n))),tuple(range(len(v)-n,len(v)))])
+    mesh.materials.append(patina)
+    for i in range(5,len(f),13):
+        mesh.polygons[i].material_index = 1
+    mesh.update()
+
+sage, moss, patina = map(metal, ('#989665','#495c32','#78663b'))
+bark, leaf, sap = metal('#392f26'), matte('#8aba3c'), glow('#baff49')
+body = joint('body',(0,0,.75))
+head = joint('head',(0,-.14,1.12),body)
+ball(.365,(0,.08,1.115),mat=bark,parent=body,detail=2,scale=(1,1.06,1.15))
+shell(body,[(0,.12,.88,.32,.27),(0,.14,1.22,.396,.36),(0,.17,1.46,.29,.28),(0,.2,1.56,.14,.14)],moss)
+shell(head,[(0,-.39,.93,.12,.12),(0,-.35,1.10,.23,.193),(0,-.27,1.31,.29,.25),(0,-.09,1.495,.22,.24),(0,.02,1.54,.10,.12)],sage)
+for i in range(4):
+    ball(.021,(0,-.518+i*.054,1.288+i*.059),mat=bark,parent=head)
+for s,side in [(-1,'L'),(1,'R')]:
+    for y,r,m in [(-.519,.092,bark),(-.55,.071,moss),(-.57,.05,sap)]:
+        cyl(r,.041,(s*.096,y,1.135),(77,0,0),m,head,sides=10)
+    strut((s*.19,-.29,1.205),(s*.276,-.29,1.205),.076,bark,head)
     for i in range(3):
-        gem(0.10,at=(s*(0.28+i*0.04),0.10,1.39+i*0.10),rot=(0,s*(45-i*10),0),scale=(0.4,0.22,1.4),mat=LEAF,parent=body)
-for x,z in ((-0.12,1.34),(0.10,1.42),(0.17,1.10)):
-    box((0.035,0.025,0.035),at=(x,-0.35,z),mat=BARK,parent=head)
+        strut((s*(.04+i*.047),-.48,1.05),(s*(.042+i*.04),-.51,.92+.026*i),.018,moss,head,.006)
+    a = joint('arm'+side,(s*.346,.016,1.19),body)
+    ball(.155,(s*.39,0,1.19),mat=sage,parent=a,detail=2)
+    strut((s*.41,0,1.19),(s*.553,0,1.19),.112,bark,a,.076)
+    x = s*.565
+    strut((s*.406,0,1.18),(x,-.07,.93),.075,bark,a)
+    ball(.092,(x,-.07,.93),mat=patina,parent=a)
+    strut((x,-.07,.92),(x,-.245,.635),.094,sage if s>0 else moss,a,.14)
+    strut((x,-.22,.68),(x,-.28,.58),.137,bark,a,.086)
+    for k in [-1,1]:
+        strut((x+k*.053,-.265,.61),(x+k*.137,-.34,.462),.052,patina,a,.04)
+        strut((x+k*.137,-.34,.462),(x+k*.052,-.385,.34),.04,bark,a,.005)
+    x = s*.23
+    l = joint('leg'+side,(x,0,.859))
+    strut((x,0,.88),(x,-.15,.505),.127,moss,l,.09)
+    strut((x-.12,-.15,.505),(x+.12,-.15,.505),.102,bark,l)
+    for k in [-1,1]:
+        strut((x+k*.055,-.148,.492),(x+k*.055,.025,.155),.04,patina,l)
+    strut((x,-.09,.38),(x,.025,.155),.105,sage,l,.134)
+    box((.267,.268,.14),(x,-.045,.109),mat=bark,parent=l,bevel=.03)
+    for k in [-1,0,1]:
+        box((.079,.245,.09),(x+k*.09,-.221,.064),(10,0,-k*8),sage,l,.014)
+for x,y,z,h,j in [(-.39,0,1.29,.34,body),(.38,0,1.29,.28,body),(-.08,.14,1.48,.41,body),(.16,.18,1.46,.28,body)]:
+    sign = 1 if x>0 else -1
+    strut((x,y,z),(x+sign*.098,y,z+h),.018,moss,j,.007,5)
+    for i in range(5):
+        k = (-1)**i
+        gem(.10,(x+sign*.098*(.20+.18*i)+k*.079,y,z+h*(.20+.18*i)+.055),(0,k*55,0),leaf if i%3 else moss,j,scale=(.48,.24,1.19))
