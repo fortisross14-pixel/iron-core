@@ -1,49 +1,40 @@
-# StoneJack — earth Brawler, common. A blocky brawler shaped like a walking sledgehammer. Wide shoulders, narrow waist, oversized fist-hands of solid stone. Aggressive forward lean.
 from ironkit import *
-from mathutils import Vector
-from math import sin, cos, pi
-plate, trim, edge = map(metal, ('#8e5939','#655e5a','#d6a45a'))
-dark, light = metal('#282932'), glow('#ffbc41')
-def link(j, p, q, r, m, tip=None):
-    d = Vector(q)-Vector(p)
-    o = cyl(r,d.length,(Vector(q)+Vector(p))/2,mat=m,parent=j,r2=tip)
-    o.rotation_euler = d.to_track_quat('Z','Y').to_euler()
 
-w = 0.463
-body = joint('body',(0,0,.72))
-head = joint('head',(0,-.09,1.2959999999999998),body)
-cyl(w*.58,.39,(0,0,.738),mat=dark,parent=body,r2=w*.73)
-for h in (.635,.75):
-    cyl(w*.63,.049,(0,0,h),mat=trim,parent=body)
-box((w*1.95,w*1.47,.464),(0,0,1.021),mat=plate,parent=body,bevel=.079)
-for r,m,y in [(.14,dark,.69),(.112,edge,.76),(.076,light,.82)]:
-    cyl(r,.079,(0,-w*y,1.021),(90,0,0),m,body,sides=10)
-box((.411,.369,.346),(0,-.11,1.416),mat=trim,parent=head,bevel=.062)
-box((.369,.097,.123),(0,-.281,1.432),(0,0,0),dark,head,.028)
-box((.294,.027,.041),(0,-.335,1.442),mat=light,parent=head)
-box((1.16,.525,.238),(0,0,1.192),mat=trim,parent=body,bevel=.05)
-for s,side in [(-1,'L'),(1,'R')]:
-    x = s*w*.6
-    l = joint('leg'+side,(x,0,.71))
-    y = s*.061
-    link(l,(x,0,.725),(x*1.21,y-.066,.387),0.121,trim)
-    ball(.113,(x*1.21,y-.066,.39),mat=dark,parent=l)
-    cyl(.074,.049,(x*1.21,y-.156,.39),(90,0,0),edge,l)
-    link(l,(x*1.21,y-.034,.371),(x*1.31,y,.099),.127,plate,.152)
-    box((0.289,.394,.155),(x*1.31,y-.074,.0775),mat=dark,parent=l,bevel=.034)
-    box((0.267,.22,.101),(x*1.31,y-.137,.135),(13,0,0),trim,l,.022)
-    box((.257,.232,.279),(x*1.3,y,.234),mat=plate,parent=l,bevel=.04)
-    a = joint('arm'+side,(s*w,0,1.162),body)
-    elbow = (s*(w+.184),-.04,0.864)
-    hand = (s*(w+.133),-0.18,0.58)
-    link(a,(s*w,0,1.16),elbow,0.099,dark)
-    box((.293,.375,.258),(s*(w+.073),0,1.18),(0,s*17,0),plate,a,.052)
-    ball(.104,elbow,mat=trim,parent=a)
-    link(a,elbow,hand,.101,trim,.147)
-    box((.245,.249,.232),hand,mat=dark,parent=a,bevel=.031)
-    for k in (-1,0,1):
-        box((.058,.063,.123),(hand[0]+k*.065,hand[1]-.117,hand[2]),mat=plate,parent=a,bevel=.011)
-    box((.428,.441,.414),hand,mat=plate,parent=a,bevel=.06)
-    for k in (-1,0,1):
-        box((.103,.105,.305),(hand[0]+k*.126,hand[1]-.204,hand[2]),mat=trim,parent=a,bevel=.022)
-    cyl(.124,.051,(hand[0]+s*.211,hand[1],hand[2]),(0,90,0),edge,a)
+shell, spark = metal('#976442'), glow('#ffd456')
+black, steel, copper = metal('#242431'), metal('#8193a6'), metal('#b96737')
+body = joint('body', (0,0,0.65))
+head = joint('head', (0, -0.186, 1.362), parent=body)
+
+def slab(p,m,x,y,z,w,d,h,r=(0,0,0),b=.026):
+    box((w,d,h), at=(x,y,z),rot=r,bevel=b,mat=m,parent=p)
+def orb(p,m,x,y,z,w,d,h,r=(0,0,0)):
+    ball(1,at=(x,y,z),scale=(w,d,h),rot=r,mat=m,parent=p,detail=2)
+def rod(p,m,x,y,z,a,h,t=None,r=(0,0,0)):
+    cyl(a,h,at=(x,y,z),r2=t,rot=r,mat=m,parent=p,sides=10)
+front = (90,0,0)
+moss = matte('#698145')
+for i in range(4):
+    slab(body,shell if i%2 else steel,0,0,.68+i*.197,.737+i*.164,.716,.227,(0,0,i*7-13),.061)
+    slab(body,moss,0,0,.786+i*.197,.669+i*.164,.697,.048,(0,0,i*7-13),.023)
+orb(head,black,0,-.214,1.58,.448,.336,.323)
+slab(head,shell,0,-.193,1.787,.886,.639,.239,(0,-5,0),.082)
+for s,side in ((1,'R'),(-1,'L')):
+    slab(head,spark,s*.169,-.527,1.578,.199,.092,.084,(0,-s*12,0))
+    x=s*.31
+    leg=joint('leg'+side,(x,0,.632))
+    rod(leg,black,x,0,.399,.164,.462,.218)
+    slab(leg,shell,x,-.094,.171,.524,.682,.342,b=.076)
+    slab(leg,steel,x,-.082,.36,.434,.481,.167)
+    x=s*.691
+    arm=joint('arm'+side,(x,0,1.278),parent=body)
+    slab(arm,steel,x,0,1.258,.513,.759,.459,(0,s*13,0),.109)
+    rod(arm,black,x,0,.937,.173,.486)
+    k=1.69 if s>0 else 1
+    x=s*(.592+k*.149)
+    for i in range(3):
+        slab(arm,shell if i!=1 else steel,x,-.206,.482+i*.151*k,.454*k,.533*k,.181*k,(0,0,i*8-11),.056)
+        slab(arm,moss,x,-.223,.547+i*.151*k,.447*k,.512*k,.062)
+        slab(arm,shell,x+(i-1)*.142*k,-.2-.262*k,.596+.055*k,.14*k,.184,.259*k,b=.049)
+    for i in range(3):gem(.086,at=(x+i*.105-.112,-.083,1.496),mat=spark if i==1 else moss,parent=arm,scale=(1,1,1.68))
+rod(body,copper,0,-.369,1.123,.207,.144,None,front)
+rod(body,spark,0,-.453,1.123,.132,.055,None,front)
