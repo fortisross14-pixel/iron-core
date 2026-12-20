@@ -1,34 +1,32 @@
-# ThunderOwl — lightning Sustain, uncommon. A wide-winged owl-frame, big circular sensor-eyes, feathered armor plates fluffed up. Talons crackling. Stands perched like it's about to swoop.
 from ironkit import *
-from mathutils import Vector
-from math import sin, cos, pi
-plate, trim, edge = map(metal, ('#d79d23','#403e42','#c57338'))
-dark, light = metal('#282932'), glow('#fff05a')
-def link(j, p, q, r, m, tip=None):
-    d = Vector(q)-Vector(p)
-    o = cyl(r,d.length,(Vector(q)+Vector(p))/2,mat=m,parent=j,r2=tip)
-    o.rotation_euler = d.to_track_quat('Z','Y').to_euler()
 
-body = joint('body',(0,0,.58))
-head = joint('head',(0,-.115,.893),body)
-ball(.337,(0,.082,.668),mat=plate,parent=body,scale=(1,1.11,1.24),detail=2)
-ball(.305,(0,-.094,1.01),mat=trim,parent=head,detail=2)
-cone(.104,.266,(0,-.417,.932),(105,0,0),edge,head)
-for s,side in [(-1,'L'),(1,'R')]:
-    for y,r,m in [(-.32,.157,plate),(-.373,.127,dark),(-.403,.089,light)]:
-        cyl(r,.067,(s*.146,y,1.078),(80,0,s*13),m,head,sides=12)
-    link(head,(s*.14,-.107,1.204),(s*.347,.015,1.455),.081,plate,.006)
-    a = joint('arm'+side,(s*.229,0,.817),body)
-    link(a,(s*.213,0,.826),(s*.717,.07,1.088),.104,trim,.055)
-    for k in range(7):
-        t = k/6
-        p = (s*(.272+.399*t),.057,.832+t*.225)
-        q = (s*(.68+.68*t),.27+t*.14,.334+.95*t)
-        link(a,p,q,0.087,plate if k%2 else trim,.009)
-        link(a,p,(q[0],q[1]-.05,q[2]),.026,light,.005)
-    l = joint('leg'+side,(s*.141,0,.441))
-    link(l,(s*.141,0,.434),(s*.188,-.078,.119),.096,dark,.068)
-    for k in (-1,0,1):
-        link(l,(s*.188,-.078,.119),(s*.188+k*.095,-.272,.017),.05,edge,.009)
-    for k in range(3):
-        gem(.143,(s*.117,-.235,.475+k*.113),(0,s*28,0),edge if k==1 else trim,body,scale=(.8,.39,1))
+shell, spark = metal('#e9ab24'), glow('#ffec39')
+black, steel, copper = metal('#242431'), metal('#8193a6'), metal('#b96737')
+body = joint('body', (0,0,0.419))
+head = joint('head', (0, -0.076, 1.148), parent=body)
+
+def slab(p,m,x,y,z,w,d,h,r=(0,0,0),b=.026):
+    box((w,d,h), at=(x,y,z),rot=r,bevel=b,mat=m,parent=p)
+def orb(p,m,x,y,z,w,d,h,r=(0,0,0)):
+    ball(1,at=(x,y,z),scale=(w,d,h),rot=r,mat=m,parent=p,detail=2)
+def rod(p,m,x,y,z,a,h,t=None,r=(0,0,0)):
+    cyl(a,h,at=(x,y,z),r2=t,rot=r,mat=m,parent=p,sides=10)
+front = (90,0,0)
+orb(body,black,0,0,.828,.521,.483,.701)
+orb(head,steel,0,-.162,1.468,.682,.478,.539)
+rod(head,shell,0,-.617,1.295,.126,.308,.011,(145,0,0))
+for i in range(-2,3):
+    slab(body,steel if i%2 else black,i*.165,.622,.589,.215,.223,1.071,(56,-i*9,0),.064)
+    orb(body,black,i*.195,.965,.361,.184,.259,.178)
+for s,side in ((1,'R'),(-1,'L')):
+    x=.277*s
+    for m,y,r in ((copper,-.488,.321),(black,-.548,.282),(spark,-.627,.193),(black,-.689,.089)):
+        rod(head,m,x,y,1.523,r,.12,None,front)
+    slab(head,shell,s*.384,-.537,1.808,.615,.169,.114,(0,-s*22,0))
+    arm=joint('arm'+side,(s*.439,0,1.156),parent=body)
+    orb(arm,shell,s*.496,0,.878,.222,.414,.509)
+    for i in range(4):orb(arm,steel if i%2 else black,s*.596,-.225+i*.179,.749,.123,.155,.473,(27,0,0))
+    for i in range(3):slab(body,copper,s*.135,-.437,.951-i*.166,.296,.107,.099,(0,-s*27,0))
+    leg=joint('leg'+side,(x,0,.47))
+    rod(leg,copper,x,0,.26,.119,.433)
+    for i in range(-1,2): slab(leg,shell,x+i*.096,-.128,.074,.086,.41,.148,(0,0,13*i))
