@@ -27,10 +27,10 @@ All other people: give each **one** distinct thing (hat shape, coat length, heig
 
 ## Mechas (art/blender/mechas/)
 
-- [ ] `hearthling.py` — fire starter, the most-seen mecha. Rounder body, two short chimney vents on the shoulders with glowing tips, big friendly eyes, glowing furnace grille on the belly. Cute but sturdy.
-- [ ] `voltlord.py` — the champion's ace, the final fight of Chapter 1. Make it the most impressive mecha so far: tall, crown of 5 copper coils with glowing tips, long fin-like shoulder plates, glowing chest core, digitigrade legs.
-- [ ] `thunder_owl.py` — too close to `sparkfly`. Make it a perched owl: round face disc with two big glowing eyes, wings folded, stormcloud tail feathers, bigger than sparkfly.
-- [ ] `storm_cur.py` — identical to `conduit_pup`. Make it a lean wolf: longer legs, coil spikes down the back, open jaw with a spark inside.
+- [x] `hearthling.py` — fire starter, the most-seen mecha. Rounder body, two short chimney vents on the shoulders with glowing tips, big friendly eyes, glowing furnace grille on the belly. Cute but sturdy.
+- [x] `voltlord.py` — the champion's ace, the final fight of Chapter 1. Make it the most impressive mecha so far: tall, crown of 5 copper coils with glowing tips, long fin-like shoulder plates, glowing chest core, digitigrade legs.
+- [x] `thunder_owl.py` — too close to `sparkfly`. Make it a perched owl: round face disc with two big glowing eyes, wings folded, stormcloud tail feathers, bigger than sparkfly.
+- [x] `storm_cur.py` — identical to `conduit_pup`. Make it a lean wolf: longer legs, coil spikes down the back, open jaw with a spark inside.
 - [ ] `stone_jack.py` — box-head again. Body made of stacked rock slabs, moss in the cracks, one huge stone fist.
 - [ ] `arc_marauder.py` — box-head again. Hunched raider, two arc-blade arms with glowing edges, small head sunk between the shoulders.
 - [ ] `rockwarden.py` — box-head again. A walking wall: giant shield plate on the front, short stubby legs, eyes peeking over the top.

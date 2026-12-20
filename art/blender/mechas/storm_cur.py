@@ -1,48 +1,39 @@
-# StormCur — lightning Skirmisher, uncommon. A lean canine hunter, gaunt and aggressive, with electrical sparks shorting across its dorsal spines. Snarling visor. Tail of crackling chain-lightning.
 from ironkit import *
-from mathutils import Vector
-from math import sin, cos, pi
-plate, trim, edge = map(metal, ('#d79d23','#403e42','#c57338'))
-dark, light = metal('#282932'), glow('#fff05a')
-def link(j, p, q, r, m, tip=None):
-    d = Vector(q)-Vector(p)
-    o = cyl(r,d.length,(Vector(q)+Vector(p))/2,mat=m,parent=j,r2=tip)
-    o.rotation_euler = d.to_track_quat('Z','Y').to_euler()
 
-w,h = 0.278,0.727
-body = joint('body',(0,0,h))
-head = joint('head',(0,-.463,h+.096),body)
-ball(1,(0,0,h),mat=dark,parent=body,scale=(w,.675,w*.89),detail=2)
-for k in range(4):
-    r = w*(1.12-.066*k)
-    cyl(r,.246,(0,-.352+.23*k,h),(90,0,0),plate if k%2==0 else trim,body,r2=r+.036,sides=10)
-ball(w*.905,(0,-.645,h+.128),mat=plate,parent=head,detail=2,scale=(1,1.14,1))
-box((w*1.38,.368,w*.78),(0,-.837,h+.051),mat=trim,parent=head,bevel=.054)
-box((w*.947,.137,w*.42),(0,-1.007,h+.079),mat=dark,parent=head,bevel=.03)
-for k in range(7):
-    cone(.087,.334,(0,-.366+.139*k,h+w+.075),(-26,0,0),edge if k%2 else plate,body)
-for s,side in [(-1,'L'),(1,'R')]:
-    for k in range(2):
-        y = -.371+.767*k
-        x = s*w*.88
-        l = joint('leg'+side+str(k),(x,y,h))
-        p = (x*1.202,y+.111-.226*k,h*.542)
-        ball(w*.481,(x,y,h),mat=plate,parent=l,detail=2)
-        link(l,(x,y,h),p,w*.355,trim,w*.284)
-        link(l,p,(x*1.266,y,.097),w*.237,dark,w*.341)
-        link(l,p,(x*1.47,p[1],p[2]),w*.249,edge)
-        box((w*.792,.328,.147),(x*1.266,y-.059,.0735),mat=plate,parent=l,bevel=.032)
-        for t in (-1,0,1):
-            box((.055,.134,.067),(x*1.266+t*.063,y-.192,.049),(10,0,0),trim,l,.011)
-    box((w*.56,.105,.112),(s*w*.54,-.867,h+.221),(0,-s*16,s*17),dark,head,.021)
-    box((w*.434,.045,.057),(s*w*.54,-.922,h+.221),(0,-s*16,s*17),light,head,.012)
-    link(head,(s*w*.51,-.584,h+.263),(s*w*.858,-.453,h+.546),.121,trim,.014)
-    cone(.044,.145,(s*.13,-.981,h-.053),(180,0,0),edge,head)
-    for k in range(5):
-        link(body,(s*.08,-.328+.15*k,h+.221),(-s*.08,-.178+.15*k,h+.387),.016,light)
-p = (0,.466,h)
-for k in range(6):
-    q = (.136*sin(k*1.04),.612+k*.12,h+.085*k)
-    link(body,p,q,.068,light,.049)
-    p = q
-gem(.142,p,(54,0,0),light,body,scale=(.56,.55,1.392))
+shell, spark = metal('#e9ab24'), glow('#ffec39')
+black, steel, copper = metal('#242431'), metal('#8193a6'), metal('#b96737')
+body = joint('body', (0,0,0.91))
+head = joint('head', (0, -0.648, 1.051), parent=body)
+
+def slab(p,m,x,y,z,w,d,h,r=(0,0,0),b=.026):
+    box((w,d,h), at=(x,y,z),rot=r,bevel=b,mat=m,parent=p)
+def orb(p,m,x,y,z,w,d,h,r=(0,0,0)):
+    ball(1,at=(x,y,z),scale=(w,d,h),rot=r,mat=m,parent=p,detail=2)
+def rod(p,m,x,y,z,a,h,t=None,r=(0,0,0)):
+    cyl(a,h,at=(x,y,z),r2=t,rot=r,mat=m,parent=p,sides=10)
+front = (90,0,0)
+orb(body,black,0,0,.992,.334,.864,.294)
+orb(body,steel,0,-.441,1.043,.414,.42,.424)
+orb(head,black,0,-.898,1.284,.351,.427,.337)
+slab(head,shell,0,-1.288,1.264,.391,.465,.212,b=.059)
+slab(head,black,0,-1.49,1.26,.322,.144,.166)
+slab(head,steel,0,-1.25,1.024,.306,.533,.094,(19,0,0))
+gem(.078,at=(0,-1.378,1.09),mat=spark,parent=head)
+for i in range(5):
+    y=-.479+i*.243
+    z=1.488-.041*i
+    rod(body,copper,0,y,z,.139,.534,.03,(-32,0,0))
+    for j in (0,1):rod(body,spark,0,y+.045*j,z+.076*j,.111-j*.02,.046,None,(-32,0,0))
+for i in range(5):slab(body,shell if i%2 else spark,0,.762+.189*i,1.038+i*.09,.109,.301,.104,(48 if i%2 else -7,0,0))
+for s,side in ((1,'R'),(-1,'L')):
+    rod(head,shell,s*.214,-.774,1.583,.156,.441,.014,(-23,s*23,0))
+    slab(head,spark,s*.204,-1.161,1.371,.24,.093,.062,(0,-s*19,s*39))
+    rod(head,steel,s*.133,-1.415,1.101,.006,.173,.046)
+    for end,y in (('F',-.493),('B',.535)):
+        x=s*.324
+        leg=joint('leg'+end+side,(x,y,.906))
+        orb(leg,shell,x,y,.811,.211,.292,.313)
+        rod(leg,steel,x,y,.528,.09,.506,.139,(-23,0,0))
+        rod(leg,black,x,y-.021,.291,.097,.385,None,(25,0,0))
+        slab(leg,black,x,y-.145,.113,.269,.427,.226,b=.054)
+        for i in (-1,1): slab(leg,steel,x+i*.061,y-.317,.081,.109,.182,.147)

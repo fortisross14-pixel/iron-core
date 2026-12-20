@@ -1,51 +1,46 @@
-# Voltlord — lightning Skirmisher, rare. A regal frame with a crown of high-voltage spires around the head. Cape of arcing lightning. Stands tall and imperious, arms crossed.
 from ironkit import *
-from mathutils import Vector
-from math import sin, cos, pi
-plate, trim, edge = map(metal, ('#d79d23','#403e42','#c57338'))
-dark, light = metal('#282932'), glow('#fff05a')
-def link(j, p, q, r, m, tip=None):
-    d = Vector(q)-Vector(p)
-    o = cyl(r,d.length,(Vector(q)+Vector(p))/2,mat=m,parent=j,r2=tip)
-    o.rotation_euler = d.to_track_quat('Z','Y').to_euler()
 
-w = 0.37
-body = joint('body',(0,0,.72))
-head = joint('head',(0,-.09,1.287),body)
-cyl(w*.58,.39,(0,0,.738),mat=dark,parent=body,r2=w*.73)
-for h in (.635,.75):
-    cyl(w*.63,.049,(0,0,h),mat=trim,parent=body)
-box((w*1.95,w*1.47,.464),(0,0,1.021),mat=plate,parent=body,bevel=.079)
-for r,m,y in [(.14,dark,.69),(.112,edge,.76),(.076,light,.82)]:
-    cyl(r,.079,(0,-w*y,1.021),(90,0,0),m,body,sides=10)
-box((.411,.369,.346),(0,-.11,1.407),mat=trim,parent=head,bevel=.062)
-box((.369,.097,.123),(0,-.281,1.423),(0,0,0),dark,head,.028)
-box((.294,.027,.041),(0,-.335,1.433),mat=light,parent=head)
-for k in range(9):
-    t = k*2*pi/9
-    link(head,(.184*cos(t),-.095+.159*sin(t),1.515),(.295*cos(t),-.095+.264*sin(t),1.852+.097*cos(3*t)),.05,edge,.011)
-    ball(.028,(.295*cos(t),-.095+.264*sin(t),1.852+.097*cos(3*t)),mat=light,parent=head)
-for k in range(-4,5):
-    link(body,(k*.082,.179,1.203),(k*.143,.481,.262+.054*abs(k)),.054,light if k%2 else plate,.078)
-for s,side in [(-1,'L'),(1,'R')]:
-    x = s*w*.6
-    l = joint('leg'+side,(x,0,.71))
-    y = s*.061
-    link(l,(x,0,.725),(x*1.21,y-.066,.387),0.121,trim)
-    ball(.113,(x*1.21,y-.066,.39),mat=dark,parent=l)
-    cyl(.074,.049,(x*1.21,y-.156,.39),(90,0,0),edge,l)
-    link(l,(x*1.21,y-.034,.371),(x*1.31,y,.099),.127,plate,.152)
-    box((0.289,.394,.155),(x*1.31,y-.074,.0775),mat=dark,parent=l,bevel=.034)
-    box((0.267,.22,.101),(x*1.31,y-.137,.135),(13,0,0),trim,l,.022)
-    box((.263,.424,.101),(s*.432,0,1.275),(0,-s*21,0),edge,body,.024)
-    a = joint('arm'+side,(s*w,0,1.162),body)
-    elbow = (s*(w+.184),-.04,0.864)
-    hand = (-.111*s,-0.46,1.077+s*.086)
-    link(a,(s*w,0,1.16),elbow,0.099,dark)
-    box((.293,.375,.258),(s*(w+.073),0,1.18),(0,s*17,0),plate,a,.052)
-    ball(.104,elbow,mat=trim,parent=a)
-    link(a,elbow,hand,.101,trim,.147)
-    box((.245,.249,.232),hand,mat=dark,parent=a,bevel=.031)
-    for k in (-1,0,1):
-        box((.058,.063,.123),(hand[0]+k*.065,hand[1]-.117,hand[2]),mat=plate,parent=a,bevel=.011)
+shell, spark = metal('#e9ab24'), glow('#ffec39')
+black, steel, copper = metal('#242431'), metal('#8193a6'), metal('#b96737')
+body = joint('body', (0,0,1.117))
+head = joint('head', (0, 0, 1.983), parent=body)
 
+def slab(p,m,x,y,z,w,d,h,r=(0,0,0),b=.026):
+    box((w,d,h), at=(x,y,z),rot=r,bevel=b,mat=m,parent=p)
+def orb(p,m,x,y,z,w,d,h,r=(0,0,0)):
+    ball(1,at=(x,y,z),scale=(w,d,h),rot=r,mat=m,parent=p,detail=2)
+def rod(p,m,x,y,z,a,h,t=None,r=(0,0,0)):
+    cyl(a,h,at=(x,y,z),r2=t,rot=r,mat=m,parent=p,sides=10)
+front = (90,0,0)
+rod(body,black,0,0,1.536,.281,.836,.603)
+for i in range(3):rod(body,copper,0,0,1.215+i*.123,.354+i*.063,.057)
+orb(head,black,0,-.071,2.214,.358,.335,.392)
+slab(head,spark,0,-.392,2.22,.509,.058,.068)
+for i in range(-2,3):
+    x=i*.181
+    z=2.984-.148*abs(i)
+    rod(head,black,x,0,(z+2.329)/2,.057,z-2.329)
+    for j in range(4):rod(head,copper,x,0,z-.261+.071*j,.094,.035)
+    orb(head,spark,x,0,z,.079,.079,.112)
+for m,y,r in ((copper,-.482,.303),(black,-.531,.248),(spark,-.588,.179)):
+    rod(body,m,0,y,1.768,r,.109,None,front)
+gem(.128,at=(0,-.681,1.768),mat=glow('#fff9bf'),parent=body)
+for s,side in ((1,'R'),(-1,'L')):
+    slab(head,shell,s*.27,-.239,2.267,.101,.251,.433,(0,s*21,0))
+    slab(head,shell,s*.131,-.368,2.329,.308,.112,.083,(0,-s*19,0))
+    leg=joint('leg'+side,(s*.237,0,1.206))
+    slab(leg,shell,s*.294,-.095,.947,.334,.38,.572,(-26,-s*11,0),.067)
+    slab(leg,black,s*.347,.017,.527,.211,.221,.606,(38,0,0))
+    slab(leg,copper,s*.347,.108,.258,.177,.202,.392,(-31,0,0))
+    slab(leg,black,s*.347,-.083,.116,.351,.598,.232)
+    for i in (-1,1):slab(leg,shell,s*.347+i*.092,-.304,.106,.157,.263,.173)
+    arm=joint('arm'+side,(s*.562,0,1.871),parent=body)
+    orb(arm,black,s*.674,0,1.864,.337,.357,.319)
+    for i in range(3):
+        slab(arm,shell if i!=1 else copper,s*(.865+i*.112),.047,2.234-i*.169,.195,.386,1.172-i*.134,(-18,s*(29+i*10),0),.057)
+        slab(arm,spark,s*(.865+i*.112),-.153,2.234-i*.169,.033,.036,.945-i*.134,(-18,s*(29+i*10),0),.009)
+    rod(arm,steel,s*.722,0,1.492,.143,.654)
+    slab(arm,black,s*.711,-.355,1.312,.361,.776,.355,(17,0,0),.069)
+    for i in range(3):slab(arm,copper,s*.711,-.261-i*.136,1.34-i*.041,.392,.062,.386,(17,0,0))
+    slab(arm,shell,s*.526,-.692,1.212,.415,.315,.283)
+    for i in range(3): slab(body,spark,s*(.244+i*.149),.442,1.27-i*.122,.049,.048,1.242, (26,s*(i-1)*11,0),.01)
