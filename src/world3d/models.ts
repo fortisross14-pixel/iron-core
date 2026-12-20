@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { artUrl } from '../engine/assets';
 
 /** Max emissive strength for loaded models (Blender glow() defaults to 4). */
@@ -38,12 +39,86 @@ function load(key: string) {
               }
             }
           });
+          if (!g.animations.length) compact(g.scene);
           return { scene: g.scene, clips: g.animations };
         }).catch(e => { console.warn('model failed', key, e); return null; })
       : Promise.resolve(null);
     cache.set(key, p);
   }
   return p;
+}
+
+const JOINT = /^(leg|arm|head|body)/i;
+const vcMats = new Map<string, THREE.MeshStandardMaterial>();
+
+/** Plain coloured parts (no glow, no texture) can share one vertex-coloured material per finish. */
+function plain(m: THREE.Material): m is THREE.MeshStandardMaterial {
+  const sm = m as THREE.MeshStandardMaterial;
+  return !!sm.isMeshStandardMaterial && !sm.map && !sm.transparent && !sm.vertexColors && (sm.emissive.getHex() === 0 || sm.emissiveIntensity < 0.05);
+}
+function vcMat(sm: THREE.MeshStandardMaterial) {
+  const k = `${Math.round(sm.roughness * 4)}|${Math.round(sm.metalness * 4)}|${sm.side}|${sm.flatShading}`;
+  let m = vcMats.get(k);
+  if (!m) { m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(sm.roughness * 4) / 4, metalness: Math.round(sm.metalness * 4) / 4, side: sm.side, flatShading: sm.flatShading }); vcMats.set(k, m); }
+  return m;
+}
+
+/** Compressed (quantized) attributes clamp to −1..1 when transformed: expand to plain floats first. */
+function toFloat(g: THREE.BufferGeometry) {
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.getAttribute(name) as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    if (!(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized) continue;
+    const n = a.count, k = a.itemSize, out = new Float32Array(n * k);
+    for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = a.getComponent(i, j);
+    g.setAttribute(name, new THREE.BufferAttribute(out, k));
+  }
+  return g;
+}
+
+/**
+ * Many small parts → one mesh per material per moving piece (root, each leg/arm/head/body joint).
+ * Cuts a 40-part mecha from ~80 draws (with shadows) to a handful; joints still animate.
+ */
+function compact(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const segs: THREE.Object3D[] = [root];
+  root.traverse(o => { if (o !== root && !(o as THREE.Mesh).isMesh && JOINT.test(o.name)) segs.push(o); });
+  const segOf = (o: THREE.Object3D) => { let p = o.parent; while (p && !segs.includes(p)) p = p.parent; return p ?? root; };
+  const groups = new Map<THREE.Object3D, Map<THREE.Material, { geos: THREE.BufferGeometry[]; shadow: boolean }>>();
+  const victims: THREE.Mesh[] = [];
+  root.traverse(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || Array.isArray(m.material)) return;
+    const seg = segOf(m);
+    const inv = new THREE.Matrix4().copy(seg.matrixWorld).invert();
+    const g = toFloat(m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(inv.multiply(m.matrixWorld));
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
+    let mat: THREE.Material = m.material;
+    if (plain(mat)) {
+      // bake the part's colour into its vertices so all plain parts of this piece draw together
+      const c = mat.color, n = g.attributes.position.count, arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      mat = vcMat(mat);
+    }
+    const per = groups.get(seg) ?? new Map();
+    const e = per.get(mat) ?? { geos: [], shadow: m.castShadow };
+    e.geos.push(g); e.shadow ||= m.castShadow;
+    per.set(mat, e); groups.set(seg, per);
+    victims.push(m);
+  });
+  // only merge when attribute sets line up; otherwise leave the model untouched
+  const plan: [THREE.Object3D, THREE.Mesh][] = [];
+  for (const [seg, per] of groups) for (const [mat, e] of per) {
+    const merged = mergeGeometries(e.geos, false);
+    e.geos.forEach(g => g.dispose());
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = e.shadow; mesh.receiveShadow = true;
+    plan.push([seg, mesh]);
+  }
+  for (const m of victims) m.removeFromParent();
+  for (const [seg, mesh] of plan) seg.add(mesh);
 }
 
 /** realSize: keep the model's own size in metres when its height falls in this range (people of different heights) */

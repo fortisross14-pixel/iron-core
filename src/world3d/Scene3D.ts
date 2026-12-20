@@ -119,7 +119,7 @@ export class World3D {
   }
 
   resize(cssW: number, cssH: number) {
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : this.quality === 'medium' ? 1.5 : 1);
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 1.5 : this.quality === 'medium' ? 1.25 : 1);
     this.w = cssW; this.h = cssH;
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(cssW, cssH, false);
@@ -191,14 +191,20 @@ export class World3D {
 
     // props: placeholders merged per material (few draw calls); real models instanced
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const glbProps = new Map<string, THREE.Matrix4[]>();
     for (const p of map.props) {
       if (inside && p.border && p.y >= map.h - 2) continue;   // cut-away front wall so you can see in
+      // outer border ring: every other tile is enough (it is mostly off-screen and in the dark)
+      const outer = p.border && (p.x === 0 || p.y === 0 || p.x === map.w - 1 || p.y === map.h - 1);
+      if (outer && p.kind !== 'wall' && (p.x + p.y) % 2 === 1) continue;
       const key = `models/props/${p.kind}`;
       const pos = new THREE.Vector3(p.x + 0.5, 0, p.y + 0.5);
       if (hasModel(key)) {
-        const holder = new THREE.Group(); holder.position.copy(pos); holder.rotation.y = (p.v * Math.PI) / 2;
-        this.zoneRoot.add(holder);
-        instance(key, { height: PROP_HEIGHT[p.kind] ?? 1 }).then(r => { if (r && this.map === map) holder.add(r.obj); });
+        // real models: collect placements, merged per material below (one draw per material, not per prop)
+        const m = new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (p.v * Math.PI) / 2), new THREE.Vector3(1, 1, 1));
+        const ck = `${key}|${Math.floor(p.x / 12)},${Math.floor(p.y / 12)}|${p.border ? 'b' : ''}`;   // 12×12 tile chunks: off-screen chunks get culled
+        const list = glbProps.get(ck) ?? [];
+        list.push(m); glbProps.set(ck, list);
       } else {
         const g = makeProp(p.kind, p.v);
         g.position.copy(pos);
@@ -224,6 +230,36 @@ export class World3D {
       mesh.castShadow = true; mesh.receiveShadow = true;
       this.zoneRoot.add(mesh);
       geos.forEach(g => g.dispose());
+    }
+
+    for (const [ck, mats] of glbProps) {
+      const key = ck.split('|')[0];
+      const kind = key.split('/').pop()!;
+      instance(key, { height: PROP_HEIGHT[kind] ?? 1 }).then(r => {
+        if (!r || this.map !== map) return;
+        r.obj.updateMatrixWorld(true);
+        const parts = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; shadow: boolean }>();
+        r.obj.traverse(o => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const base = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+          base.applyMatrix4(mesh.matrixWorld);
+          for (const a of Object.keys(base.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'color') base.deleteAttribute(a);
+          const mat = mesh.material as THREE.Material;
+          const e = parts.get(mat) ?? { geos: [], shadow: mesh.castShadow };
+          for (const m of mats) e.geos.push(base.clone().applyMatrix4(m));
+          parts.set(mat, e);
+          base.dispose();
+        });
+        for (const [mat, e] of parts) {
+          const merged = mergeGeometries(e.geos, false);
+          e.geos.forEach(g => g.dispose());
+          if (!merged) continue;
+          const mesh = new THREE.Mesh(merged, mat);
+          mesh.castShadow = e.shadow && !ck.endsWith('|b'); mesh.receiveShadow = true;   // border walls: no shadow pass
+          this.zoneRoot.add(mesh);
+        }
+      });
     }
 
     // buildings
@@ -653,7 +689,12 @@ function liftColors(root: THREE.Object3D, amount = 0.4) {
       if (!sm || !('emissive' in sm) || sm.userData.lifted) return m;
       if (sm.emissive.getHex() !== 0 && sm.emissiveIntensity > 0.05) return m;   // already glows (eyes, cores)
       const c = sm.clone();
-      c.emissive.copy(sm.color).multiplyScalar(amount);
+      if (sm.vertexColors) {
+        // merged models carry colour per vertex: tint the lift by it in the shader
+        c.emissive.setScalar(amount);
+        c.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= vColor.rgb;\n#endif'); };
+        c.customProgramCacheKey = () => 'liftvc';
+      } else c.emissive.copy(sm.color).multiplyScalar(amount);
       c.emissiveIntensity = 1;
       if (sm.map && !c.emissiveMap) c.emissiveMap = sm.map;
       c.userData.lifted = true;

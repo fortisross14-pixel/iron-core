@@ -60,9 +60,24 @@ export function WorldView() {
     c3.addEventListener('wheel', wheel, { passive: false });
 
     let raf = 0, last = performance.now(), objT = 0;
+    // auto quality: if frames stay slow for ~3 s, drop a notch (resolution, shadows, glow) and remember it
+    let slowT = 0, sumT = 0, nF = 0;
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const raw = (now - last) / 1000;
+      const dt = Math.min(0.05, raw);
       last = now;
+      if (w3 && raw < 0.25 && !document.hidden) {   // ignore one-off hitches (area loading)
+        sumT += raw; nF++;
+        if (sumT >= 3) {
+          const fps = nF / sumT; sumT = 0; nF = 0;
+          slowT = fps < 40 ? slowT + 1 : 0;
+          if (slowT >= 1 && w3.quality !== 'low') {
+            // rebuild the 3D view one notch lower (fewer pixels, then no shadows or glow)
+            localStorage.setItem('ic2.quality', w3.quality === 'high' ? 'medium' : 'low');
+            slowT = 0; setGen(g => g + 1); return;
+          }
+        }
+      }
       update(dt);
       if (w3) {
         objT -= dt;
