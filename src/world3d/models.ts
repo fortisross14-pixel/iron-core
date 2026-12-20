@@ -46,7 +46,8 @@ function load(key: string) {
   return p;
 }
 
-export interface Fit { height?: number; width?: number }
+/** realSize: keep the model's own size in metres when its height falls in this range (people of different heights) */
+export interface Fit { height?: number; width?: number; realSize?: [number, number] }
 
 /** Resolves to a fitted instance of the model, or null when there is no file. */
 export interface NodeRig { body?: THREE.Object3D; legs: THREE.Object3D[]; arms: THREE.Object3D[]; head?: THREE.Object3D }
@@ -76,7 +77,8 @@ export async function instance(key: string, fit: Fit): Promise<{ obj: THREE.Obje
   src.scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(src.scene, true);
   const size = box.getSize(new THREE.Vector3());
-  const s = fit.width ? fit.width / Math.max(0.001, size.x) : (fit.height ?? 1) / Math.max(0.001, size.y);
+  const real = fit.realSize && size.y >= fit.realSize[0] && size.y <= fit.realSize[1];
+  const s = real ? 1 : fit.width ? fit.width / Math.max(0.001, size.x) : (fit.height ?? 1) / Math.max(0.001, size.y);
   const c = box.getCenter(new THREE.Vector3());
   const inner = skeletonClone(src.scene);
   const fitG = new THREE.Group();   // keeps the model's own root transform intact

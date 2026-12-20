@@ -1,3 +1,4 @@
+import { W } from '../world/runtime';
 import { useState } from 'react';
 import { G, S, emit, useGame, saveGame, wipeSave, toast, trackedQuest, trackQuest } from '../game/store';
 import { maxHp, mechaName, species, stats, xpToNext, MAX_ENERGY, alive, type Mecha } from '../game/mecha';
@@ -179,7 +180,7 @@ function ShopSheet({ premium }: { premium: boolean }) {
   const s = S();
   const stock = ITEM_LIST.filter(i => premium || !['overclock_core', 'revive_spark', 'surge_disk'].includes(i.id));
   return (
-    <Sheet title={premium ? 'Spire Market' : 'Ironhaven Market'}>
+    <Sheet title={W.zone === 'emberbold' ? 'Forge Market' : premium ? 'Spire Market' : 'Ironhaven Market'}>
       <div className="muted small pad">You have <b className="gold">{s.credits} cr</b></div>
       {stock.map(it => (
         <div key={it.id} className="irow">

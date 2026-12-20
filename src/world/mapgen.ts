@@ -100,7 +100,8 @@ export function buildMap(def: ZoneDef): ZoneMap {
 
   // border (2 thick) with exit gaps
   const isExit = (x: number, y: number) => def.exits.some(e => x >= e.x - 0 && x < e.x + e.w && y >= e.y && y < e.y + e.h)
-    || def.exits.some(e => (e.x === 0 && x <= 1 && y >= e.y && y < e.y + e.h) || (e.x === w - 1 && x >= w - 2 && y >= e.y && y < e.y + e.h));
+    || def.exits.some(e => (e.x === 0 && x <= 1 && y >= e.y && y < e.y + e.h) || (e.x === w - 1 && x >= w - 2 && y >= e.y && y < e.y + e.h)
+      || (e.y === 0 && y <= 1 && x >= e.x && x < e.x + e.w) || (e.y + e.h === h && y >= h - 2 && x >= e.x && x < e.x + e.w));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const edge = x < 2 || y < 2 || x >= w - 2 || y >= h - 2;
     if (!edge) continue;
@@ -141,7 +142,7 @@ export function buildMap(def: ZoneDef): ZoneMap {
   // connectivity: carve cheapest path from start to every key point (props cost extra, hard blocks impassable)
   const targets: [number, number][] = [...people];
   for (const d of doors) targets.push([d.x, d.y]);
-  for (const e of def.exits) targets.push([Math.min(Math.max(e.x, 2), w - 3), e.y + Math.floor(e.h / 2)]);
+  for (const e of def.exits) targets.push([Math.min(Math.max(e.x + Math.floor(e.w / 2), 2), w - 3), Math.min(Math.max(e.y + Math.floor(e.h / 2), 2), h - 3)]);
   for (const s of def.spawns) targets.push([s.x + Math.floor(s.w / 2), s.y + Math.floor(s.h / 2)]);
   const removeProp = (k: number) => {
     const p = propAt.get(k);

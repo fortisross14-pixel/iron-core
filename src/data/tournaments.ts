@@ -45,4 +45,14 @@ export const TOURNAMENTS: Record<string, Tournament> = {
     field: ['Mara Quill', 'Fen Holloway', 'Sasha Dren', 'Otto Brisk', 'Nell Carrow'],
     reward: 1500, rewardItems: { overclock_core: 2 }, flag: 'won_storm_circuit', repeatReward: 400,
   },
+  forge_cup: {
+    id: 'forge_cup', name: 'Forge Cup', host: 'forge_arena', teamSize: 3, minLevelHint: 16,
+    rounds: [
+      { id: 't_cole', name: 'Cole Ashby', title: 'Forge Apprentice', look: look('#4a2a1a', '#ff9a3a', 'cap'), team: [{ sp: 'forge_walker', lv: 15 }, { sp: 'cinderboar', lv: 15 }] },
+      { id: 't_kess', name: 'Kess Vardane', title: 'Your rival', look: look('#2a2a3a', '#ff5fee', 'hood'), team: [{ sp: 'mindlance', lv: 16 }, { sp: 'solar_panther', lv: 16 }, { sp: 'frostbloom', lv: 17 }] },
+      { id: 't_ignis', name: 'Ignis Varr', title: 'Forge Champion', look: look('#5a1a10', '#ffd24a', 'helmet'), team: [{ sp: 'furnace_hound', lv: 16 }, { sp: 'magma_lizard', lv: 17 }, { sp: 'helios_guard', lv: 17 }] },
+    ],
+    field: ['Bryn Hollow', 'Tess Embry', 'Gil Marrow', 'Ada Coalby', 'Ruk Fenn'],
+    reward: 2500, rewardItems: { surge_disk: 1 }, flag: 'won_forge_cup', repeatReward: 600,
+  },
 };

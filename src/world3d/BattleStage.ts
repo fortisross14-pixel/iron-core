@@ -190,7 +190,7 @@ export class BattleStage {
     this.scene.add(g);
     this.trainer = g;
     const key = `models/characters/${id}`;
-    if (hasModel(key)) instance(key, { height: lookOf(id).big ? 1.9 : 1.72 }).then(r => {
+    if (hasModel(key)) instance(key, { height: lookOf(id).big ? 1.9 : 1.72, realSize: [0.9, 2.4] }).then(r => {
       if (!r || this.trainer !== g) return;
       g.clear(); g.add(r.obj); shadows(r.obj);
       if (r.mixer) { const c = findClip(r.clips, 'idle') ?? r.clips[0]; if (c) r.mixer.clipAction(c).play(); this.trainerMixer = r.mixer; }

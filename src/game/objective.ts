@@ -31,6 +31,10 @@ const FLAG_SPOTS: Record<string, () => Spot | null> = {
   won_foundry_cup: () => doorSpot('ironhaven', 'academy', 'Foundry Cup'),
   won_storm_circuit: () => doorSpot('voltspire', 'circuit', 'Storm Circuit'),
   tyrant_down: () => { const b = ZONES.stormroad.boss!; return { zone: 'stormroad', x: b.x + 0.5, y: b.y + 0.5, label: b.name }; },
+  reached_emberbold: () => ({ zone: 'emberbold', x: 2.5, y: 14.5, label: 'Emberbold' }),
+  won_forge_cup: () => doorSpot('emberbold', 'forge_arena', 'Forge Cup'),
+  colossus_down: () => { const b = ZONES.magmaworks.boss!; return { zone: 'magmaworks', x: b.x + 0.5, y: b.y + 0.5, label: b.name }; },
+  found_cart: () => { const c = ZONES.cinderpass.search.find(s => s.questFlag === 'found_cart')!; return { zone: 'cinderpass', x: c.x + 0.5, y: c.y + 0.5, label: 'Ore cart' }; },
   found_crate: () => { const c = ZONES.scrapfields.search.find(s => s.questFlag === 'found_crate')!; return { zone: 'scrapfields', x: c.x + 0.5, y: c.y + 0.5, label: 'Lost crate' }; },
 };
 

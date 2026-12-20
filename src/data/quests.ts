@@ -47,6 +47,23 @@ export const QUESTS: Record<string, Quest> = {
     reward: { credits: 1000, flags: ['chapter1_done'] },
   },
 
+  // ---------------------------------------------------------------- Chapter 2 — The Forge Heart
+  q_ash: {
+    id: 'q_ash', title: 'Ash on the Wind', main: true, giver: 'rhea', where: 'Cinder Pass → Emberbold (east of Voltspire)',
+    desc: 'Cross the Cinder Pass and find Forgemaster Rhea in Emberbold.', goal: { type: 'flag', flag: 'reached_emberbold' },
+    reward: { credits: 300 }, next: 'q_forgecup',
+  },
+  q_forgecup: {
+    id: 'q_forgecup', title: 'The Forge Cup', main: true, giver: 'kiln', where: 'Emberbold · Forge Arena',
+    desc: 'Win the Forge Cup. Rhea opens the deep gate only for champions.', goal: { type: 'flag', flag: 'won_forge_cup' },
+    reward: { credits: 500, flags: ['forge_pass'] }, next: 'q_heart',
+  },
+  q_heart: {
+    id: 'q_heart', title: 'The Forge Heart', main: true, giver: 'rhea', where: 'The Magmaworks (Emberbold north gate)',
+    desc: 'Go down into the Magmaworks and silence what drives the ferals.', goal: { type: 'flag', flag: 'colossus_down' },
+    reward: { credits: 1500, items: { big_repair: 3 }, flags: ['chapter2_done'] },
+  },
+
   q_grubs: {
     id: 'q_grubs', title: 'Grub Problem', main: false, giver: 'odda', where: 'Scrap Fields',
     desc: 'Beat 4 Feral Grubs eating Odda’s seedlings.', goal: { type: 'win_wild', n: 4, species: 'feral_grub' },
@@ -66,6 +83,28 @@ export const QUESTS: Record<string, Quest> = {
     id: 'q_dex', title: 'Collector’s Pride', main: false, giver: 'nim', where: 'Anywhere',
     desc: 'Own 8 different species.', goal: { type: 'dex', n: 8 },
     reward: { items: { overclock_core: 2 } },
+  },
+
+  // Chapter 2 side quests
+  q_vents: {
+    id: 'q_vents', title: 'Hot Vents', main: false, giver: 'ols', where: 'Cinder Pass',
+    desc: 'Beat 5 wild mechas around the Cinder Pass vents.', goal: { type: 'win_wild', n: 5, zone: 'cinderpass' },
+    reward: { credits: 400, items: { battery: 3 } },
+  },
+  q_coolant: {
+    id: 'q_coolant', title: 'Cold Core', main: false, giver: 'dara', where: 'Cinder Pass (ice pockets)',
+    desc: 'Capture any Ice mecha. Dara needs its core for coolant.', goal: { type: 'capture', n: 1, ptype: 'ice' },
+    reward: { credits: 500, items: { flow_disk: 1 } },
+  },
+  q_cart: {
+    id: 'q_cart', title: 'The Ore Cart', main: false, giver: 'tobb', where: 'Cinder Pass (far north-east)',
+    desc: 'Find Tobb’s ore cart, lost past the lava river.', goal: { type: 'flag', flag: 'found_cart' },
+    reward: { credits: 600, items: { overclock_core: 1 } },
+  },
+  q_dex16: {
+    id: 'q_dex16', title: 'Sixteen Cores', main: false, giver: 'pip', where: 'Anywhere',
+    desc: 'Own 16 different species.', goal: { type: 'dex', n: 16 },
+    reward: { items: { overclock_core: 2, surge_disk: 1 } },
   },
 };
 

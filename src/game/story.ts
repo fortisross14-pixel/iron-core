@@ -24,7 +24,7 @@ export function npcMarker(id: string): '!' | '?' | null {
     const st = s.quests[q.id];
     if (st?.s === 'ready') return '?';
   }
-  const offers: Record<string, string> = { odda: 'q_grubs', pell: 'q_crate', vasha: 'q_spark', nim: 'q_dex', oren: 'q_circuit' };
+  const offers: Record<string, string> = { odda: 'q_grubs', pell: 'q_crate', vasha: 'q_spark', nim: 'q_dex', oren: s.flags.chapter1_done ? 'q_ash' : 'q_circuit', ols: 'q_vents', dara: 'q_coolant', tobb: 'q_cart', pip: 'q_dex16' };
   const q = offers[id];
   if (q && !s.quests[q]) return '!';
   return null;
@@ -98,10 +98,64 @@ export function talk(id: string) {
         [p('Nim', 'Rare ones hide deeper in the wilds.', 'nim')]);
     case 'oren': {
       const O = (t: string) => p('Oren Vale', t, 'oren');
+      if (s.flags.chapter1_done) {
+        if (!s.quests.q_ash) return say([O('Ferals are surging in the east, around Emberbold.'), O('The MFC wants a registered Operator there. You.'), O('The Ash Road starts at the east gate.')], { onEnd: () => startQuest('q_ash') });
+        return say([O('Emberbold is east, through the Cinder Pass.'), O('Report to Forgemaster Rhea.')]);
+      }
       if (!s.quests.q_circuit) return say([O('Win the Circuit, and the MFC will register you.'), O('Enter at The Circuit doors.')], { onEnd: () => startQuest('q_circuit') });
       if (q('q_circuit') === 'ready') return say([O('Champion of the Storm Circuit.'), O('Your MFC papers. The world opens now.')], { onEnd: () => { turnInQuest('q_circuit'); G.screen = 'ending'; emit(); } });
       return say([O('Three rounds. Three mechas. No mercy.')]);
     }
+    case 'scout': {
+      const D = (t: string) => p('Dane', t, 'scout');
+      if (!s.flags.chapter1_done) return say([D('The Ash Road is closed to unregistered Operators.'), D('Win the Circuit first.')]);
+      return say([D('Road’s open. The Cinder Pass runs east to Emberbold.'), D('Ferals out there run hot. Bring Repair Kits.')]);
+    }
+    case 'rhea': {
+      const R = (t: string) => p('Forgemaster Rhea', t, 'rhea');
+      if (q('q_ash') === 'ready') return say([
+        R('So Voltspire sent a kid. Good. Kids don’t scare.'),
+        R('The ferals come from below. From the Magmaworks.'),
+        R('I open the deep gate only for Forge Cup champions.'),
+      ], { onEnd: () => turnInQuest('q_ash') });
+      if (q('q_heart') === 'ready') return say([
+        R('The Heart has gone quiet. You did that.'),
+        R('That colossus was older than the Sundering.'),
+        R('Something under the world is waking. The MFC must hear this.'),
+      ], { onEnd: () => { turnInQuest('q_heart'); G.screen = 'ending'; emit(); } });
+      if (!s.flags.forge_pass) return say([R('The deep gate stays shut.'), R('Win the Forge Cup at the Arena first.')]);
+      if (q('q_heart') === 'active') return say([R('The gate is open. Go down.'), R('Whatever drives the ferals sits at the bottom.')]);
+      return say([R('The forges burn steady again.'), R('Thornwell’s growers sent word. They need Operators too.')]);
+    }
+    case 'kiln': {
+      const K = (t: string) => p('Registrar Kiln', t, 'kiln');
+      if (q('q_forgecup') === 'ready') return say([K('Forge Cup champion! Rhea will want to see this.'), K('Here: your deep gate pass.')], { onEnd: () => turnInQuest('q_forgecup') });
+      return say([K('The Forge Cup: three rounds, up to three mechas.'), K('Enter at the Forge Arena.')]);
+    }
+    case 'ols':
+      return offerOrTurnIn('ols', 'q_vents',
+        [p('Ols', 'The vents in the Cinder Pass are crawling with ferals.', 'ols')],
+        [p('Ols', 'Thin them out? Five should do.', 'ols')],
+        [p('Ols', 'Steam’s flowing again. Take these cells.', 'ols')],
+        [p('Ols', 'Fire mechas love the vents. Water ones hate them.', 'ols')]);
+    case 'dara':
+      return offerOrTurnIn('dara', 'q_coolant',
+        [p('Dara', 'My coolant lines keep boiling dry.', 'dara')],
+        [p('Dara', 'Bind any Ice mecha. There are cold pockets in the Pass.', 'dara')],
+        [p('Dara', 'A cold core! Here, a Flow Disk. Fit it to a mecha.', 'dara')],
+        [p('Dara', 'Ice beats Earth and Bio. Fire melts it.', 'dara')]);
+    case 'tobb':
+      return offerOrTurnIn('tobb', 'q_cart',
+        [p('Tobb', 'Lost my ore cart in the Pass. Past the lava river.', 'tobb')],
+        [p('Tobb', 'Far north-east. Find it and I’ll pay well.', 'tobb')],
+        [p('Tobb', 'My cart! Not even scratched. Here.', 'tobb')],
+        [p('Tobb', 'Iron in, steel out. That’s Emberbold.', 'tobb')]);
+    case 'pip':
+      return offerOrTurnIn('pip', 'q_dex16',
+        [p('Pip', 'Nim says you’re good. I have FOURTEEN species.', 'pip')],
+        [p('Pip', 'Own sixteen and you get my best stuff.', 'pip')],
+        [p('Pip', 'Sixteen?! Nim was right. Take them.', 'pip')],
+        [p('Pip', 'The Magmaworks has rare ones. Super hot ones.', 'pip')]);
     case 'sela': return say([p('Sela', 'Nature’s Own keep gardens inside their workshops.', 'sela'), p('Sela', 'Bio and Earth frames. We fight when the groves burn.', 'sela')]);
     case 'yuna': return say([p('Yuna', 'Elementalists follow fire, tide and ice.', 'yuna'), p('Yuna', 'The storm decides.', 'yuna')]);
     case 'brask': return say([p('Brask', 'Industrials built these cities. Steel ships on time.', 'brask'), p('Brask', 'Our hall stores mechas. Use it.', 'brask')]);
@@ -138,10 +192,10 @@ export function enterBuilding(b: BuildingDef) {
       return;
     case 'clinic':
       healParty(); sfx('heal');
-      say([p('Pylon Clinic', 'Storm-charged repair bay. Team fully restored.')]);
+      say([W.zone === 'emberbold' ? p('Ember Clinic', 'Forge-heated repair bay. Team fully restored.') : p('Pylon Clinic', 'Storm-charged repair bay. Team fully restored.')]);
       saveGame();
       return;
-    case 'shop': G.overlay = { kind: 'shop', premium: W.zone === 'voltspire' }; emit(); return;
+    case 'shop': G.overlay = { kind: 'shop', premium: W.zone === 'voltspire' || W.zone === 'emberbold' }; emit(); return;
     case 'storage':
       G.overlay = { kind: 'storage' }; emit(); return;
     case 'enter':

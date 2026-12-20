@@ -4,7 +4,7 @@
  */
 import { ZONES, type ZoneDef, type ZoneId, type NpcDef, type CollectorDef, type SearchDef, type BossDef, type SpawnDef } from '../data/world';
 import { buildMap, findPath, nearestFree, rng, doorOf, type ZoneMap } from './mapgen';
-import { G, S, saveGame, emit } from '../game/store';
+import { G, S, saveGame, emit, setFlag } from '../game/store';
 import { sfx, setAmbient } from '../engine/audio';
 import { MODELS } from '../data/models';
 import type { ItemId } from '../data/items';
@@ -91,6 +91,7 @@ export function enterZone(zone: ZoneId, tx: number, ty: number) {
   W.map = getMap(zone);
   const def = ZONES[zone];
   sfx('door');
+  if (zone === 'emberbold' && !s.flags.reached_emberbold) setFlag('reached_emberbold');
   W.player.x = tx + 0.5; W.player.y = ty + 0.5;
   W.player.path = []; W.player.target = null; W.player.door = null; W.player.safe = 2;
   W.marker = null;

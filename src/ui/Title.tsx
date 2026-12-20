@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { G, emit, hasSave, loadGame, newGame, S } from '../game/store';
+import { G, emit, hasSave, loadGame, newGame, S, startQuest, trackQuest } from '../game/store';
 import { enterZone } from '../world/runtime';
 import { MechaArt, TypeBadge } from './Art';
 import { artUrl } from '../engine/assets';
@@ -68,19 +68,25 @@ export function StarterScreen() {
 export function EndingScreen() {
   const s = S();
   const caught = Object.values(s.dex).filter(v => v === 'caught').length;
-  const bg = artUrl('zones/voltspire');
+  const two = !!s.flags.chapter2_done;
+  const bg = artUrl(two ? 'zones/emberbold' : 'zones/voltspire');
   return (
     <div className="title" style={bg ? { backgroundImage: `linear-gradient(180deg, rgba(5,4,5,.4), rgba(5,4,5,.95)), url(${bg})` } : undefined}>
       <div className="title-inner">
-        <div className="logo small">CHAPTER I<span>COMPLETE</span></div>
+        <div className="logo small">{two ? 'CHAPTER II' : 'CHAPTER I'}<span>COMPLETE</span></div>
         <div className="tagline">{s.name}, registered Operator of the MFC.</div>
         <div className="ending-stats">
           <div><b>{caught}</b><span>species</span></div>
           <div><b>{Math.max(...s.party.map(m => m.level))}</b><span>top level</span></div>
           <div><b>{Math.round(s.time / 60)}</b><span>minutes</span></div>
         </div>
-        <div className="muted">Emberbold, Thornwell and the MFC tower are next. Keep exploring meanwhile.</div>
-        <button className="btn btn-primary big" onClick={() => { G.screen = 'world'; emit(); }}>Keep playing</button>
+        <div className="muted">{two ? 'Thornwell and the MFC Tower are next. Keep exploring meanwhile.' : 'Chapter II: the Ash Road east of Voltspire leads to Emberbold.'}</div>
+        <button className="btn btn-primary big" onClick={() => {
+          G.screen = 'world';
+          // Chapter II starts right away: Oren's brief becomes the followed quest
+          if (!two && !s.quests.q_ash) { startQuest('q_ash'); trackQuest('q_ash'); }
+          emit();
+        }}>{two ? 'Keep playing' : 'Begin Chapter II'}</button>
       </div>
     </div>
   );

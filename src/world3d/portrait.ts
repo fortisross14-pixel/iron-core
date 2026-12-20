@@ -33,7 +33,7 @@ function setup() {
 async function render(id: string): Promise<string | null> {
   if (!setup()) return null;
   const height = lookOf(id).big ? 1.9 : 1.72;
-  const loaded = await instance(`models/characters/${id}`, { height }).catch(() => null);
+  const loaded = await instance(`models/characters/${id}`, { height, realSize: [0.9, 2.4] }).catch(() => null);
   const obj = loaded?.obj ?? makePerson(lookOf(id));
   if (!loaded) obj.scale.setScalar(height / 1.72);
   const holder = new THREE.Group();

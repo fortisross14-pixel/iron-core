@@ -4,7 +4,7 @@
  * building or a road is a one-number change here.
  */
 
-export type ZoneId = 'workshop' | 'ironhaven' | 'scrapfields' | 'stormroad' | 'voltspire';
+export type ZoneId = 'workshop' | 'ironhaven' | 'scrapfields' | 'stormroad' | 'voltspire' | 'cinderpass' | 'emberbold' | 'magmaworks';
 export type PropKind = 'tree' | 'deadtree' | 'rock' | 'scrap' | 'crate' | 'pylon' | 'lamp' | 'barrel' | 'bush' | 'stack' | 'gear' | 'cliff' | 'wall';
 export type BuildingAction = 'home' | 'shop' | 'tournament' | 'storage' | 'clinic' | 'enter' | 'none';
 
@@ -90,6 +90,8 @@ export interface ZoneDef {
   dark: number;        // 0..1 how dark outside the player's light
   roads: { pts: [number, number][]; w: number }[];
   water?: { x: number; y: number; w: number; h: number }[];
+  /** the 'water' areas are lava: glowing, still impassable */
+  lava?: boolean;
   bridges?: { x: number; y: number; w: number; h: number }[];
   scatter: { kind: PropKind; density: number }[];
   props?: { kind: PropKind; x: number; y: number }[];
@@ -249,7 +251,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     ground: ['#2a2d33', '#323640', '#565a63', '#18283a'],
     border: 'wall',
     roads: [
-      { pts: [[0, 13], [33, 13]], w: 2 },
+      { pts: [[0, 13], [35, 13]], w: 2 },
       { pts: [[7, 9], [7, 13]], w: 1 }, { pts: [[17, 8], [17, 13]], w: 1 }, { pts: [[28, 9], [28, 13]], w: 1 },
       { pts: [[12, 13], [12, 22]], w: 1 }, { pts: [[22, 13], [22, 22]], w: 1 }, { pts: [[3, 22], [32, 22]], w: 1 },
       { pts: [[3, 13], [3, 22]], w: 1 }, { pts: [[32, 13], [32, 22]], w: 1 },
@@ -268,8 +270,12 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { id: 'h_elemental', label: 'ELEMENTALISTS', x: 14, y: 17, w: 6, h: 4, action: 'none', roof: '#4a2a2a', wall: '#4d4545' },
       { id: 'h_industrial', label: 'INDUSTRIALS', x: 24, y: 17, w: 6, h: 4, action: 'storage', roof: '#3a3f4a', wall: '#55555c' },
     ],
-    exits: [{ x: 0, y: 12, w: 1, h: 3, to: 'stormroad', tx: 49, ty: 14 }],
+    exits: [
+      { x: 0, y: 12, w: 1, h: 3, to: 'stormroad', tx: 49, ty: 14 },
+      { x: 35, y: 12, w: 1, h: 3, to: 'cinderpass', tx: 2, ty: 15, requires: 'chapter1_done', blockedNpc: 'scout' },
+    ],
     npcs: [
+      { id: 'scout', name: 'Dane', role: 'Road Scout', x: 33, y: 11, look: L('#4a3a2a', '#ff9a3a', 'goggles') },
       { id: 'vasha', name: 'Vasha', role: 'Engineer', x: 11, y: 14, look: L('#3a3f4a', '#ffe14a', 'goggles') },
       { id: 'nim', name: 'Nim', role: 'Kid collector', x: 23, y: 14, look: L('#4a3a5a', '#ff9bd2', 'cap') },
       { id: 'oren', name: 'Oren Vale', role: 'Circuit Steward', x: 20, y: 9, look: L('#3a2f52', '#c896ff', 'none', true) },
@@ -283,6 +289,117 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     spawns: [],
     search: [],
     start: [2, 13],
+  },
+
+  // ================================================================ CHAPTER 2 — The Forge Heart
+  cinderpass: {
+    id: 'cinderpass', name: 'Cinder Pass', subtitle: 'Wilds · LV 12–16', kind: 'wild',
+    w: 54, h: 32, seed: 61, dark: 0.6, levels: '12–16', lava: true,
+    ground: ['#2b211d', '#352620', '#4f3a2c', '#5a1a08'],
+    border: 'cliff',
+    roads: [{ pts: [[0, 15], [10, 15], [18, 9], [28, 11], [34, 17], [44, 17], [53, 16]], w: 2 }],
+    water: [{ x: 30, y: 0, w: 3, h: 32 }, { x: 40, y: 24, w: 6, h: 4 }, { x: 12, y: 25, w: 5, h: 3 }],
+    bridges: [{ x: 30, y: 11, w: 3, h: 6 }],
+    scatter: [{ kind: 'rock', density: 0.04 }, { kind: 'deadtree', density: 0.025 }, { kind: 'cliff', density: 0.008 }, { kind: 'scrap', density: 0.006 }],
+    buildings: [],
+    exits: [
+      { x: 0, y: 14, w: 1, h: 3, to: 'voltspire', tx: 33, ty: 13 },
+      { x: 53, y: 15, w: 1, h: 3, to: 'emberbold', tx: 2, ty: 14 },
+    ],
+    npcs: [],
+    collectors: [
+      { id: 'c_sora', name: 'Sora Vell', title: 'Ash Walker', x: 12, y: 13, sight: 5, team: [{ sp: 'smokebat', lv: 13 }, { sp: 'cinderboar', lv: 13 }], hello: 'Nobody crosses the ash without a fight.', lose: 'Fine. The ash lets you pass.', reward: 500, look: L('#4a2a1a', '#ff7a2f', 'hood') },
+      { id: 'c_brann', name: 'Brann Coal', title: 'Vent Miner', x: 25, y: 21, sight: 4, team: [{ sp: 'loam_lurker', lv: 14 }, { sp: 'granite_boar', lv: 14 }], hello: 'These vents are my claim. Back off or fight.', lose: 'Dig your own vent next time.', reward: 550, look: L('#3a3028', '#c9a65a', 'helmet', true) },
+      { id: 'c_wyn', name: 'Wyn Hale', title: 'Frost Hunter', x: 44, y: 14, sight: 5, team: [{ sp: 'frostpaw', lv: 14 }, { sp: 'rimewolf', lv: 15 }, { sp: 'icicle_drone', lv: 14 }], hello: 'Ice in a volcano. Rare. Like a good fight.', lose: 'Cold hands, warm heart. Go on.', reward: 650, look: L('#2a3a4a', '#9fe8ff', 'hood') },
+    ],
+    spawns: [
+      { x: 3, y: 2, w: 14, h: 9, count: 4, pool: [{ sp: 'smokebat', min: 12, max: 13, w: 3 }, { sp: 'cinderboar', min: 12, max: 13, w: 3 }, { sp: 'forge_walker', min: 12, max: 14, w: 2 }] },
+      { x: 3, y: 19, w: 24, h: 10, count: 5, pool: [{ sp: 'cinderboar', min: 12, max: 14, w: 3 }, { sp: 'frostpaw', min: 12, max: 14, w: 2 }, { sp: 'loam_lurker', min: 13, max: 14, w: 2 }, { sp: 'granite_boar', min: 13, max: 15, w: 1 }] },
+      { x: 36, y: 2, w: 15, h: 10, count: 4, pool: [{ sp: 'magma_lizard', min: 13, max: 15, w: 3 }, { sp: 'forge_walker', min: 13, max: 15, w: 2 }, { sp: 'rimewolf', min: 14, max: 15, w: 2 }, { sp: 'smokebat', min: 13, max: 14, w: 2 }] },
+      { x: 35, y: 21, w: 16, h: 9, count: 4, pool: [{ sp: 'furnace_hound', min: 14, max: 16, w: 2 }, { sp: 'magma_lizard', min: 14, max: 15, w: 2 }, { sp: 'icicle_drone', min: 14, max: 15, w: 2 }, { sp: 'granite_boar', min: 14, max: 16, w: 1 }] },
+    ],
+    search: [
+      { id: 's_cp1', x: 8, y: 4, kind: 'crate', loot: { item: 'big_repair', n: 1 } },
+      { id: 's_cp2', x: 22, y: 28, kind: 'scrap', loot: { item: 'flow_disk', n: 1 } },
+      { id: 's_cp3', x: 48, y: 29, kind: 'crate', loot: { credits: 400 } },
+      { id: 'lost_cart', x: 49, y: 4, kind: 'crate', loot: { credits: 0 }, questFlag: 'found_cart' },
+    ],
+    start: [2, 15],
+  },
+
+  emberbold: {
+    id: 'emberbold', name: 'Emberbold', subtitle: 'Forge Town', kind: 'town',
+    w: 36, h: 28, seed: 71, dark: 0.35,
+    ground: ['#2e2420', '#362a23', '#5a4636', '#5a1a08'],
+    border: 'wall',
+    roads: [
+      { pts: [[0, 14], [35, 14]], w: 2 },
+      { pts: [[18, 0], [18, 14]], w: 2 },
+      { pts: [[7, 9], [7, 14]], w: 1 }, { pts: [[26, 9], [26, 14]], w: 1 },
+      { pts: [[3, 14], [3, 25]], w: 1 }, { pts: [[32, 14], [32, 25]], w: 1 }, { pts: [[3, 25], [32, 25]], w: 1 },
+      { pts: [[7, 23], [7, 25]], w: 1 }, { pts: [[18, 24], [18, 25]], w: 1 }, { pts: [[29, 23], [29, 25]], w: 1 },
+    ],
+    scatter: [{ kind: 'barrel', density: 0.008 }, { kind: 'crate', density: 0.006 }],
+    props: [
+      { kind: 'stack', x: 12, y: 9 }, { kind: 'stack', x: 23, y: 10 }, { kind: 'gear', x: 33, y: 9 },
+      { kind: 'lamp', x: 5, y: 12 }, { kind: 'lamp', x: 13, y: 12 }, { kind: 'lamp', x: 23, y: 16 }, { kind: 'lamp', x: 30, y: 12 },
+      { kind: 'lamp', x: 16, y: 4 }, { kind: 'lamp', x: 20, y: 4 },
+    ],
+    buildings: [
+      { id: 'eclinic', label: 'EMBER CLINIC', x: 4, y: 4, w: 6, h: 5, action: 'clinic', roof: '#5a2f22', wall: '#5d4c3d' },
+      { id: 'forge_arena', label: 'FORGE ARENA', x: 22, y: 3, w: 9, h: 6, action: 'tournament', roof: '#4a2418', wall: '#4d4038' },
+      { id: 'emarket', label: 'FORGE MARKET', x: 4, y: 18, w: 6, h: 5, action: 'shop', roof: '#6b4a1f', wall: '#5d4c3d' },
+      { id: 'great_forge', label: 'THE GREAT FORGE', x: 13, y: 17, w: 10, h: 7, action: 'none', roof: '#2a2522', wall: '#3d3028' },
+      { id: 'elodge', label: 'OPERATOR LODGE', x: 26, y: 18, w: 6, h: 5, action: 'storage', roof: '#3a3f4a', wall: '#55504a' },
+    ],
+    exits: [
+      { x: 0, y: 13, w: 1, h: 3, to: 'cinderpass', tx: 51, ty: 16 },
+      { x: 17, y: 0, w: 3, h: 1, to: 'magmaworks', tx: 20, ty: 27, requires: 'forge_pass', blockedNpc: 'rhea' },
+    ],
+    npcs: [
+      { id: 'rhea', name: 'Forgemaster Rhea', role: 'Keeper of the Forge', x: 15, y: 3, look: L('#5a2a1a', '#ff9a3a', 'goggles', true) },
+      { id: 'kiln', name: 'Registrar Kiln', role: 'Forge Cup', x: 27, y: 11, look: L('#3a2a2a', '#ffb000') },
+      { id: 'ols', name: 'Ols', role: 'Vent Keeper', x: 10, y: 15, look: L('#4a3a28', '#ff7a2f', 'cap') },
+      { id: 'dara', name: 'Dara', role: 'Coolant Smith', x: 24, y: 15, look: L('#2a3a44', '#9fe8ff', 'goggles') },
+      { id: 'tobb', name: 'Tobb', role: 'Cart Driver', x: 33, y: 16, look: L('#5a4028', '#c9a65a', 'cap', true) },
+      { id: 'pip', name: 'Pip', role: 'Kid collector', x: 29, y: 12, look: L('#5a2a3a', '#ffd24a', 'cap') },
+    ],
+    collectors: [],
+    spawns: [],
+    search: [],
+    start: [2, 14],
+  },
+
+  magmaworks: {
+    id: 'magmaworks', name: 'The Magmaworks', subtitle: 'Deep Forge · LV 16–20', kind: 'wild',
+    w: 44, h: 30, seed: 83, dark: 0.75, levels: '16–20', lava: true,
+    ground: ['#221a18', '#2b1f1a', '#3e2e24', '#5a1a08'],
+    border: 'cliff',
+    roads: [{ pts: [[20, 29], [20, 22], [10, 18], [12, 10], [22, 6], [32, 10], [34, 18]], w: 2 }],
+    water: [{ x: 26, y: 0, w: 3, h: 30 }, { x: 3, y: 24, w: 6, h: 3 }, { x: 36, y: 24, w: 5, h: 4 }],
+    bridges: [{ x: 26, y: 6, w: 3, h: 4 }],
+    scatter: [{ kind: 'rock', density: 0.035 }, { kind: 'scrap', density: 0.012 }, { kind: 'gear', density: 0.004 }, { kind: 'cliff', density: 0.01 }],
+    props: [{ kind: 'stack', x: 16, y: 25 }, { kind: 'stack', x: 6, y: 6 }, { kind: 'stack', x: 38, y: 4 }],
+    buildings: [],
+    exits: [{ x: 19, y: 29, w: 3, h: 1, to: 'emberbold', tx: 18, ty: 2 }],
+    npcs: [],
+    collectors: [
+      { id: 't_kess', name: 'Kess Vardane', title: 'Your rival', x: 13, y: 12, sight: 5, team: [{ sp: 'dreamhound', lv: 17 }, { sp: 'solar_panther', lv: 18 }, { sp: 'frostbloom', lv: 18 }], hello: 'You too? The Heart is calling every core in Emberbold.', lose: 'Go. Whatever is down there, end it.', reward: 900, look: L('#2a2a3a', '#ff5fee', 'hood') },
+      { id: 'c_vos', name: 'Vos Tarran', title: 'Slag Diver', x: 33, y: 6, sight: 4, team: [{ sp: 'warforge', lv: 18 }, { sp: 'cannon_squire', lv: 18 }], hello: 'The deep forge pays in steel. Or blood.', lose: 'Keep your steel. Earned it.', reward: 800, look: L('#3a3030', '#ff7a2f', 'helmet', true) },
+    ],
+    spawns: [
+      { x: 4, y: 17, w: 12, h: 6, count: 4, pool: [{ sp: 'furnace_hound', min: 16, max: 17, w: 3 }, { sp: 'magma_lizard', min: 16, max: 17, w: 2 }, { sp: 'obsidian_ape', min: 17, max: 17, w: 1 }] },
+      { x: 4, y: 2, w: 16, h: 6, count: 4, pool: [{ sp: 'pyre_serpent', min: 16, max: 18, w: 2 }, { sp: 'cannon_squire', min: 17, max: 18, w: 2 }, { sp: 'forge_walker', min: 16, max: 17, w: 2 }] },
+      { x: 31, y: 1, w: 11, h: 6, count: 3, pool: [{ sp: 'warforge', min: 18, max: 19, w: 1 }, { sp: 'furnace_hound', min: 17, max: 18, w: 2 }, { sp: 'cinderboar', min: 17, max: 18, w: 2 }] },
+      { x: 31, y: 20, w: 10, h: 4, count: 3, pool: [{ sp: 'obsidian_ape', min: 18, max: 19, w: 1 }, { sp: 'magma_lizard', min: 18, max: 18, w: 2 }, { sp: 'pyre_serpent', min: 18, max: 19, w: 2 }] },
+    ],
+    search: [
+      { id: 's_mw1', x: 6, y: 10, kind: 'crate', loot: { item: 'surge_disk', n: 1 } },
+      { id: 's_mw2', x: 40, y: 8, kind: 'scrap', loot: { item: 'revive_spark', n: 2 } },
+      { id: 's_mw3', x: 11, y: 27, kind: 'crate', loot: { item: 'overclock_core', n: 1 } },
+    ],
+    boss: { id: 'slag_colossus', name: 'The Slag Colossus', x: 34, y: 15, team: [{ sp: 'golem_alpha', lv: 19 }, { sp: 'inferno_knight', lv: 20 }], hello: 'A giant of slag, the Forge Heart beating in its chest. Every feral core answers it.', flag: 'colossus_down' },
+    start: [20, 27],
   },
 };
 

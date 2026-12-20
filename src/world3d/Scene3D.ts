@@ -170,7 +170,9 @@ export class World3D {
     this.zoneRoot.add(skirt);
 
     // water
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x0e2233, roughness: 0.12, metalness: 0.6, transparent: true, opacity: 0.88 });
+    const waterMat = def.lava
+      ? new THREE.MeshStandardMaterial({ color: 0x2a0802, emissive: 0xff4a10, emissiveIntensity: 1.1, roughness: 0.9 })
+      : new THREE.MeshStandardMaterial({ color: 0x0e2233, roughness: 0.12, metalness: 0.6, transparent: true, opacity: 0.88 });
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       if (map.ground[y * map.w + x] !== T_WATER) continue;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), waterMat);
@@ -266,7 +268,7 @@ export class World3D {
     const v: View = { holder, inner, rig: inner.userData.rig, lastX: x, lastZ: z, yaw: 0, moving: 0, seen: true, phase: Math.random() * 10 };
     this.views.set(id, v);
     if (key && hasModel(key)) {
-      instance(key, { height }).then(r => {
+      instance(key, { height, realSize: key.includes('/characters/') ? [0.9, 2.4] : undefined }).then(r => {
         if (!r || this.views.get(id) !== v) return;
         holder.remove(inner);
         if (lift) liftColors(r.obj);
