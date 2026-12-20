@@ -12,12 +12,12 @@ Tick the box when its new preview looks right.
 
 ## People (art/blender/characters/)
 
-- [ ] `player.py` — the hero, seen all game. Long coat that flares below the knee, backpack with 2–3 small glowing bind cores, goggles pushed up on the forehead, slightly lighter skin tones so the face reads at night.
-- [ ] `bram.py` — Uncle Bram, the mentor. Broad and heavy (big build), thick grey beard, leather apron over the coat, giant wrench across his back, rolled sleeves.
-- [ ] `holt.py` — Warden Holt, guards the gate. Tall, armoured shoulder plates, round helmet with a visor slit, a ring of big keys and a lantern on the belt.
-- [ ] `brask.py` — Brask, foundry worker. Short and wide, welding mask flipped up, oversized glowing gauntlets, no coat: heavy work vest.
-- [ ] `t_kess.py` — Kess, your rival. Slim, asymmetric hooded jacket with one long tail, magenta glowing trim, a bind core on a chain at the hip.
-- [ ] `t_lio.py` — Lio, Circuit Champion. Tallest person in the game, short cape, crown-like visor with a yellow glow, gold shoulder plates.
+- [x] `player.py` — the hero, seen all game. Long coat that flares below the knee, backpack with 2–3 small glowing bind cores, goggles pushed up on the forehead, slightly lighter skin tones so the face reads at night.
+- [x] `bram.py` — Uncle Bram, the mentor. Broad and heavy (big build), thick grey beard, leather apron over the coat, giant wrench across his back, rolled sleeves.
+- [x] `holt.py` — Warden Holt, guards the gate. Tall, armoured shoulder plates, round helmet with a visor slit, a ring of big keys and a lantern on the belt.
+- [x] `brask.py` — Brask, foundry worker. Short and wide, welding mask flipped up, oversized glowing gauntlets, no coat: heavy work vest.
+- [x] `t_kess.py` — Kess, your rival. Slim, asymmetric hooded jacket with one long tail, magenta glowing trim, a bind core on a chain at the hip.
+- [x] `t_lio.py` — Lio, Circuit Champion. Tallest person in the game, short cape, crown-like visor with a yellow glow, gold shoulder plates.
 - [ ] `nim.py` — Nim, a kid: about 1.2 m tall (shorter legs, bigger head), oversized cap, small backpack.
 - [ ] `odda.py` — Odda, grower: short and round, wide straw-like hat, a basket of green sprouts.
 - [ ] `vasha.py` — Vasha, engineer: tool belt with glowing tools, one mechanical arm.
