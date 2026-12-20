@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { currentObjective } from '../game/objective';
 import { W, update, walkTo, onInteract, onEncounter, doorAt, paused } from './runtime';
 import { render, pick, type View } from './draw';
@@ -20,9 +20,13 @@ export function defaultQuality(): Quality {
 export function WorldView() {
   const ref3d = useRef<HTMLCanvasElement>(null);
   const refUi = useRef<HTMLCanvasElement>(null);
+  // bumped when the browser drops the 3D view's graphics: rebuild everything on a fresh canvas
+  const [gen, setGen] = useState(0);
 
   useEffect(() => {
     const c3 = ref3d.current!, cu = refUi.current!;
+    const lost = (e: Event) => { e.preventDefault(); console.warn('3D view lost its graphics context, rebuilding'); setTimeout(() => setGen(g => g + 1), 30); };
+    c3.addEventListener('webglcontextlost', lost);
     const use3d = webglOk() && localStorage.getItem('ic2.mode') !== '2d';
     const ui = cu.getContext('2d')!;
     let w3: World3D | null = null;
@@ -144,13 +148,14 @@ export function WorldView() {
       c3.removeEventListener('pointerdown', onDown);
       c3.removeEventListener('pointermove', onMove);
       c3.removeEventListener('wheel', wheel);
+      c3.removeEventListener('webglcontextlost', lost);
       w3?.dispose();
     };
-  }, []);
+  }, [gen]);
 
   return (
     <>
-      <canvas ref={ref3d} className="world-canvas" />
+      <canvas key={gen} ref={ref3d} className="world-canvas" />
       <canvas ref={refUi} className="world-canvas world-labels" />
     </>
   );
