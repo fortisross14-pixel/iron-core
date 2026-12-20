@@ -18,10 +18,10 @@ Tick the box when its new preview looks right.
 - [x] `brask.py` — Brask, foundry worker. Short and wide, welding mask flipped up, oversized glowing gauntlets, no coat: heavy work vest.
 - [x] `t_kess.py` — Kess, your rival. Slim, asymmetric hooded jacket with one long tail, magenta glowing trim, a bind core on a chain at the hip.
 - [x] `t_lio.py` — Lio, Circuit Champion. Tallest person in the game, short cape, crown-like visor with a yellow glow, gold shoulder plates.
-- [ ] `nim.py` — Nim, a kid: about 1.2 m tall (shorter legs, bigger head), oversized cap, small backpack.
-- [ ] `odda.py` — Odda, grower: short and round, wide straw-like hat, a basket of green sprouts.
-- [ ] `vasha.py` — Vasha, engineer: tool belt with glowing tools, one mechanical arm.
-- [ ] `oren.py` — Oren, steward: long formal coat to the ankles, high collar, clipboard.
+- [x] `nim.py` — Nim, a kid: about 1.2 m tall (shorter legs, bigger head), oversized cap, small backpack.
+- [x] `odda.py` — Odda, grower: short and round, wide straw-like hat, a basket of green sprouts.
+- [x] `vasha.py` — Vasha, engineer: tool belt with glowing tools, one mechanical arm.
+- [x] `oren.py` — Oren, steward: long formal coat to the ankles, high collar, clipboard.
 
 All other people: give each **one** distinct thing (hat shape, coat length, height ±10 %, a carried prop) so no two read alike from above.
 
