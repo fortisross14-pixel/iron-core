@@ -55,6 +55,7 @@ export function bake(map: ZoneMap, ts: number) {
     }
     if (t === T_ROAD) {
       g.fillStyle = rp ?? road; g.fillRect(px, py, ts, ts);
+      if (rp) { g.fillStyle = 'rgba(255, 214, 160, 0.13)'; g.fillRect(px, py, ts, ts); }   // roads read lighter than the ground
       if (!rp) for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(0,0,0,${0.08 + R() * 0.1})`; g.fillRect(px + R() * ts, py + R() * ts, ts * 0.18, ts * 0.12); }
       continue;
     }

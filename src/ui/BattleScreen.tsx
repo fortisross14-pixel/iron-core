@@ -8,7 +8,7 @@ import { TypeBadge } from './Art';
 import { TYPE_COLOR, artUrl } from '../engine/assets';
 import { getEffectiveness, effectivenessLabel } from '../data/types';
 import { RARITY_INFO } from '../data/models';
-import { sfx } from '../engine/audio';
+import { sfx, sfxMove } from '../engine/audio';
 import { W } from '../world/runtime';
 import { ZONES } from '../data/world';
 import { BattleStage } from '../world3d/BattleStage';
@@ -73,6 +73,7 @@ export function BattleScreen() {
           const mv = MOVES[ev.move];
           setMsg(`${mechaName(user)} used ${mv.name}!`);
           lastType.current = mv.type;
+          if (mv.power) sfxMove(mv.type); else sfx('charge');
           await (stage()?.attack(ev.side, mv.type as never, mv.power) ?? wait(420));
           break;
         }

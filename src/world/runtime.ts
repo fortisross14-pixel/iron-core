@@ -90,6 +90,7 @@ export function enterZone(zone: ZoneId, tx: number, ty: number) {
   W.zone = zone;
   W.map = getMap(zone);
   const def = ZONES[zone];
+  sfx('door');
   W.player.x = tx + 0.5; W.player.y = ty + 0.5;
   W.player.path = []; W.player.target = null; W.player.door = null; W.player.safe = 2;
   W.marker = null;
@@ -201,7 +202,9 @@ export function update(dt: number) {
     p.moving = true;
   }
   if (p.moving) {
+    const before = p.walkT;
     p.walkT += dt;
+    if (Math.floor(p.walkT / 0.33) !== Math.floor(before / 0.33)) sfx('step');
   }
 
   // exits

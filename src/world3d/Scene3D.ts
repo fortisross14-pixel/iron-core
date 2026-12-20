@@ -19,7 +19,7 @@ import { G } from '../game/store';
 import { npcMarker } from '../game/story';
 import type { Objective } from '../game/objective';
 import type { BuildingDef, Look } from '../data/world';
-import { TYPE_COLOR } from '../engine/assets';
+import { TYPE_COLOR, img, ready } from '../engine/assets';
 
 export type Quality = 'high' | 'medium' | 'low';
 const PLAYER_LOOK: Look = { coat: '#3b2a20', accent: '#ffb000', hat: 'goggles' };
@@ -147,9 +147,18 @@ export class World3D {
     this.moon.color.set(wild ? 0x7f8fb8 : 0x9fa8c8);
 
     // ground
-    const tex = new THREE.CanvasTexture(bake(map, 32));
+    // sharper ground: up to 64 px per metre, kept under the 4096 px texture limit of phones
+    const ts = Math.max(16, Math.min(64, Math.floor(4096 / Math.max(map.w, map.h))));
+    const tex = new THREE.CanvasTexture(bake(map, ts));
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    // ground textures load in the background: redraw the ground once they arrive
+    const pending = [img(`tiles/${map.def.id}_ground`), img(`tiles/${map.def.id}_road`)].filter((im): im is HTMLImageElement => !!im && !ready(im));
+    if (pending.length) Promise.all(pending.map(im => new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }))).then(() => {
+      if (W.zone !== map.def.id) return;
+      tex.image = bake(map, ts);
+      tex.needsUpdate = true;
+    });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(map.w, map.h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.set(map.w / 2, 0, map.h / 2);
@@ -466,7 +475,7 @@ export class World3D {
       const m = ex.mesh.material as THREE.MeshBasicMaterial;
       const locked = ex.locked();
       m.color.set(locked ? 0x6a1a10 : 0xffa040);
-      m.opacity = locked ? 0.25 : 0.25 + 0.2 * Math.sin(this.time * 3);
+      m.opacity = locked ? 0.22 : 0.12 + 0.08 * Math.sin(this.time * 3);
     }
     if (W.marker) {
       this.ring.visible = true;

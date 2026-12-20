@@ -14,6 +14,6 @@ loadManifest().finally(() => {
 
 // Test handle for automated playtests (harmless in production).
 import { G } from './game/store';
-import { W } from './world/runtime';
+import { W, enterZone } from './world/runtime';
 import * as story from './game/story';
-(window as any).__ic = { G, W, story };
+(window as any).__ic = { G, W, story, enterZone };
