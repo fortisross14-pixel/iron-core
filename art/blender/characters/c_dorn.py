@@ -1,68 +1,56 @@
-# Dorn Ashe: foundry hammer.
 from ironkit import *
-COAT = matte('#5a3a2a'); ACCENT = metal('#ff7a2f'); DARK = matte('#292725')
-SKIN = matte('#bb9272'); STEEL = metal('#777b7c'); LENS = glow('#ff7a2f')
-body = joint('body', (0, 0, 0.96))
-box((0.41, 0.32, 0.43), at=(0, 0, 1.23), bevel=0.045, mat=COAT, parent=body)
-cyl(0.25, 0.54, at=(0, 0.02, 0.82), r2=0.20, mat=COAT, parent=body)
-for s in (-1, 1):
-    box((0.09, 0.04, 0.28), at=(s*0.10, -0.18, 1.28), rot=(0, s*20, 0), mat=DARK, parent=body)
-    box((0.10, 0.04, 0.15), at=(s*0.16, -0.21, 0.85), bevel=0.01, mat=DARK, parent=body)
-box((0.46, 0.36, 0.055), at=(0, 0, 1.02), mat=DARK, parent=body)
-box((0.08, 0.04, 0.07), at=(0, -0.21, 1.02), mat=ACCENT, parent=body)
-for z in (1.13, 1.23, 1.33):
-    ball(0.015, at=(0, -0.18, z), mat=ACCENT, parent=body)
-head = joint('head', (0, 0, 1.43), parent=body)
-cyl(0.07, 0.10, at=(0, 0, 1.45), mat=SKIN, parent=head)
-ball(0.16, at=(0, -0.015, 1.60), scale=(0.9, 0.85, 1.1), detail=2, mat=SKIN, parent=head)
-ball(0.15, at=(0, 0.045, 1.67), scale=(1, 0.75, 0.65), mat=DARK, parent=head)
-for s in (-1, 1):
-    box((0.03, 0.022, 0.014), at=(s*0.06, -0.15, 1.62), mat=DARK, parent=head)
-    box((0.045, 0.025, 0.017), at=(s*0.06, -0.145, 1.66), mat=DARK, parent=head)
-ball(0.035, at=(0, -0.16, 1.58), scale=(0.7, 1, 1.1), mat=SKIN, parent=head)
-for s, side in ((-1, 'L'), (1, 'R')):
-    arm = joint('arm'+side, (s*0.235, 0, 1.35), parent=body)
-    ball(0.125, at=(s*(0.235+0.015), 0, 1.31), mat=COAT, parent=arm)
-    cyl(0.09, 0.34, at=(s*(0.235+0.04), 0, 1.10), mat=COAT, parent=arm)
-    cyl(0.095, 0.055, at=(s*(0.235+0.04), 0, 0.94), mat=ACCENT, parent=arm)
-    ball(0.075, at=(s*(0.235+0.04), -0.02, 0.87), mat=SKIN, parent=arm)
-    leg = joint('leg'+side, (s*0.13, 0, 0.76))
-    cyl(0.085, 0.51, at=(s*0.13, 0, 0.39), mat=DARK, parent=leg)
-    box((0.19, 0.30, 0.16), at=(s*0.13, -0.045, 0.08), bevel=0.025, mat=DARK, parent=leg)
-for x in (-0.065, 0.065):
-    cyl(0.05, 0.04, at=(x, -0.14, 1.66), rot=(90, 0, 0), mat=STEEL, parent=head)
-    cyl(0.032, 0.012, at=(x, -0.165, 1.66), rot=(90, 0, 0), mat=LENS, parent=head)
-box((0.28, 0.05, 0.45), at=(0, -0.21, 1.0), mat=DARK, parent=body)
-cyl(0.025, 0.45, at=(0.30, -0.12, 0.87), mat=DARK, parent=body)
-box((0.23, 0.11, 0.11), at=(0.30, -0.12, 0.66), bevel=0.015, mat=STEEL, parent=body)
 
-# Layered boots, articulated gloves and collar.
-import bpy
-trim, hide, hair = metal('#ff7a2f'), matte('#332427'), matte('#4a211a')
-for s, side in ((-1,'L'),(1,'R')):
-    hand, boot = (bpy.data.objects[p+side] for p in ('arm','leg'))
-    x, t = s*0.275, s*0.13
-    cyl(.105,.22,(t,0,.215),mat=hide,parent=boot,r2=.114)
-    for z in (.16,.31):
-        cyl(.118,.034,(t,0,z),mat=STEEL,parent=boot)
-    box((.192,.164,.094),(t,-.133,.102),mat=hide,parent=boot,bevel=.029)
-    box((.132,.061,.125),(t,-.079,.405),mat=COAT,parent=boot,bevel=.026)
-    ball(.09,(x,-.022,.867),mat=hide,parent=hand,detail=2,scale=(.92,1,1.16))
-    for k in (-1,0,1):
-        box((.038,.059,.078),(x+k*.041,-.082,.845),mat=hide,parent=hand,bevel=.011)
-    ball(.045,(x-s*.066,-.066,.888),mat=hide,parent=hand)
-    cyl(.105,.169,(x,0,1.056),mat=hide,parent=hand,r2=.098)
-    for z in (.996,1.118):
-        cyl(.109,.024,(x,0,z),mat=trim,parent=hand)
-    box((.073,.039,.125),(x,-.097,1.058),mat=STEEL,parent=hand,bevel=.012)
-    ball(.151,(x*.94,0,1.342),mat=STEEL,parent=hand,detail=2,scale=(1,1.11,.62))
-    cyl(.026,.031,(x*.94,-.153,1.344),(90,0,0),trim,hand)
-    box((.093,.212,.129),(s*.113,0,1.412),(0,s*24,0),hide,body,.02)
-    ball(.034,(s*.138,-0.015,1.588),mat=SKIN,parent=head)
-    box((.127,.072,.088),(s*.143,-.205,.983),mat=hide,parent=body,bevel=.016)
-    ball(.016,(s*.143,-.247,.983),mat=trim,parent=body)
-    cyl(.056,.045,(s*.139,0,1.627),(0,90,0),hide,head)
-ball(.166,(0,.012,1.693),mat=hair,parent=head,detail=2,scale=(.99,1,.63))
-for k in range(-2,3):
-    gem(.073,(k*.052,-.092,1.72+.018*(k%2)),(17,-32,0),hair,head,scale=(.8,.71,1.18))
+coat, trim, light = matte('#5a3a2a'), metal('#ff7a2f'), glow('#ff7a2f', strength=2)
+skin, hair = matte('#cd895e'), matte('#392523')
+boot, leather, brass, iron = matte('#211f29'), matte('#894833'), metal('#d69849'), metal('#637084')
+width, hip = 0.319, 0.76
+body = joint('body', (0,0,hip))
+head = joint('head', (0,-.04,hip+.56), parent=body)
+z = hip+.77
+def plate(p,m,x,y,h,a,b,c,r=(0,0,0),e=.012):
+    box((a,b,c), at=(x,y,h), mat=m, parent=p, rot=r, bevel=e)
+def roundel(p,m,x,y,h,a,b,c,r=(0,0,0)):
+    ball(1, scale=(a,b,c), at=(x,y,h), mat=m, parent=p, rot=r, detail=2)
+def post(p,m,x,y,h,a,b,t=None,r=(0,0,0)):
+    cyl(a,b,r2=t,at=(x,y,h),mat=m,parent=p,rot=r,sides=12)
 
+post(body,coat,0,0,hip+.27,width*.79,.53,width)
+post(body,boot,0,0,hip+.07,width*.89,.102)
+plate(body,brass,0,-width*.88,hip+.07,.11,.034,.078)
+post(body,leather,0,0,hip+.526,.227,.098,.256)
+roundel(head,skin,0,-.063,z,.218,.204,.248)
+roundel(head,hair,0,.002,z+.086,.238,.238,.216)
+plate(head,skin,0,-.265,z-.038,.054,.06,.062)
+plate(head,boot,0,-.246,z-.113,.072,.013,.012,e=0)
+post(body,coat,0,0,0.2165+hip/2,width+.083,hip-0.433,width*.83)
+post(body,trim,0,0,0.452,width+.084,.027)
+for s,side in ((1,'R'),(-1,'L')):
+    x=s*width*.49
+    leg=joint('leg'+side,(x,0,hip))
+    post(leg,boot,x,0,hip*.6,.094,hip*.8,.118)
+    plate(leg,boot,x,-.046,.102,.22,.343,.204,e=.045)
+    post(leg,leather,x,0,.242,.117,.127)
+    plate(leg,brass,x,-.116,.245,.068,.025,.045)
+    roundel(head,boot,s*.085,-.25,z,.023,.016,.034)
+    plate(head,hair,s*.086,-.253,z+.05,.084,.022,.021,(0,-s*9,0),0)
+    roundel(head,skin,s*.211,-.046,z-.02,.046,.039,.068)
+    plate(body,leather,s*width*.56,-width*.68,hip+.305,.069,.056,.425,(-6,s*8,0))
+    plate(body,brass,s*width*.56,-width*.73,hip+.298,.08,.04,.055)
+    x=s*(width+.077)
+    arm=joint('arm'+side,(x,0,hip+.438),parent=body)
+    roundel(arm,coat,x,0,hip+.392,.144,.158,.185)
+    post(arm,skin,x,-.045,hip+.204,.106,.346,.13,(14,0,0))
+    post(arm,trim,x,-.085,hip+.081,.12,.064,None,(14,0,0))
+    plate(arm,boot,x,-.129,hip-.025,.182,.194,.191,e=.045)
+    post(head,boot,s*.112,-.247,z+.151,.107,.079,None,(90,0,0))
+    post(head,brass,s*.112,-.292,z+.151,.091,.029,None,(90,0,0))
+    post(head,light,s*.112,-.309,z+.151,.067,.013,None,(90,0,0))
+post(head,leather,0,0,z+.148,.245,.076)
+post(body,leather,0.469,-.238,.819,.045,1.072)
+plate(body,iron,0.469,-.238,1.289,.256,.52,.268,e=.047)
+for y in (-.442,-.034):plate(body,brass,0.469,y,1.289,.267,.042,.272)
+
+# Uniform scale around the foot plane, including independent leg pivots.
+for root in (body, *[o for o in __import__('bpy').context.scene.objects if o.name.startswith('leg') and not o.parent]):
+    root.location *= 1.004
+    root.scale *= 1.004
