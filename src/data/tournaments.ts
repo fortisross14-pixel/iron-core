@@ -53,6 +53,6 @@ export const TOURNAMENTS: Record<string, Tournament> = {
       { id: 't_ignis', name: 'Ignis Varr', title: 'Forge Champion', look: look('#5a1a10', '#ffd24a', 'helmet'), team: [{ sp: 'furnace_hound', lv: 16 }, { sp: 'magma_lizard', lv: 17 }, { sp: 'helios_guard', lv: 17 }] },
     ],
     field: ['Bryn Hollow', 'Tess Embry', 'Gil Marrow', 'Ada Coalby', 'Ruk Fenn'],
-    reward: 2500, rewardItems: { surge_disk: 1 }, flag: 'won_forge_cup', repeatReward: 600,
+    reward: 2500, rewardItems: { edge_2: 1 }, flag: 'won_forge_cup', repeatReward: 600,
   },
 };

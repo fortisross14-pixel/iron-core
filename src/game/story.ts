@@ -6,7 +6,7 @@ import { G, S, emit, say, toast, startQuest, turnInQuest, setFlag, addItem, addC
 import { QUESTS } from '../data/quests';
 import { TOURNAMENTS } from '../data/tournaments';
 import { W, removeEnt, dropLoot, enterZone, type Ent } from '../world/runtime';
-import { makeMecha, alive, healFull, mechaName, species, maxHp } from './mecha';
+import { makeMecha, alive, healFull, mechaName, species, maxHp, maxEnergy } from './mecha';
 import { createBattle } from './battle';
 import { ITEMS, type ItemId } from '../data/items';
 import { sfx, setAmbient } from '../engine/audio';
@@ -26,14 +26,21 @@ export function npcMarker(id: string): '!' | '?' | null {
   }
   const offers: Record<string, string> = { odda: 'q_grubs', pell: 'q_crate', vasha: 'q_spark', nim: 'q_dex', oren: s.flags.chapter1_done ? 'q_ash' : 'q_circuit', ols: 'q_vents', dara: 'q_coolant', tobb: 'q_cart', pip: 'q_dex16' };
   const q = offers[id];
-  if (q && !s.quests[q]) return '!';
+  if (q && !s.quests[q] && (!EARLY_SIDE.includes(id) || sideOpen())) return '!';
   return null;
 }
+
+/** Ironhaven's side jobs open once Bram's second mission (First Bind) is done */
+const EARLY_SIDE = ['odda', 'pell', 'vasha', 'nim'];
+function sideOpen() { const s = S(); return s.quests.q_bind?.s === 'done' || !!s.flags.chapter1_done; }
 
 function offerOrTurnIn(id: string, offer: string | null, intro: DialogPage[], offerLines: DialogPage[], doneLines: DialogPage[], idle: DialogPage[]) {
   const s = S();
   const ready = Object.values(QUESTS).find(q => q.giver === id && s.quests[q.id]?.s === 'ready');
   if (ready) { say(doneLines, { onEnd: () => turnInQuest(ready.id) }); return; }
+  if (offer && !s.quests[offer] && EARLY_SIDE.includes(id) && !sideOpen()) {
+    say([{ ...idle[0], text: 'Bind your second mecha first, then come see me. I might have work.' }]); return;
+  }
   if (offer && !s.quests[offer]) { say([...intro, ...offerLines], { onEnd: () => startQuest(offer) }); return; }
   say(idle);
 }
@@ -52,8 +59,8 @@ export function talk(id: string) {
       ], { onEnd: () => { setFlag('met_bram'); saveGame(); emit(); } });
       if (!s.flags.has_starter) return say([B('Not without a mecha, kid.'), B('Pick one on the benches. Click it to see its card.')]);
       // Bram always patches the team up
-      const hurt = s.party.some(m => m.hp < maxHp(m) || m.status);
-      if (hurt) { healParty(); sfx('heal'); toast('Bram repaired your team', '#7fd04b'); }
+      const hurt = s.party.some(m => m.hp < maxHp(m) || m.status || m.energy < maxEnergy(m));
+      if (hurt) { healParty(); sfx('heal'); toast('Bram repaired and recharged your team', '#7fd04b'); }
       if (q('q_fields') === 'ready') return say([B('Three down. Not bad.'), B('Take these Bind Cores. Weaken a wild one, then throw.')], { onEnd: () => turnInQuest('q_fields') });
       if (q('q_bind') === 'ready') return say([B('Your first bind! The core hums when it trusts you.'), B('Now: the Foundry Cup at the Academy. Win it.')], { onEnd: () => turnInQuest('q_bind') });
       if (q('q_fields') === 'active') return say([B(hurt ? 'Bolts tightened. Good as new.' : 'Scrap Fields are east, out the door and along the road.'), B('Beat three wild ones. Come back alive.')]);
@@ -187,12 +194,12 @@ export function enterBuilding(b: BuildingDef) {
   switch (b.action) {
     case 'home':
       healParty(); sfx('heal');
-      say([p('Home', 'You rest a while. Your team is fully repaired.')]);
+      say([p('Home', 'You rest a while. Your team is repaired and fully charged.')]);
       saveGame();
       return;
     case 'clinic':
       healParty(); sfx('heal');
-      say([W.zone === 'emberbold' ? p('Ember Clinic', 'Forge-heated repair bay. Team fully restored.') : p('Pylon Clinic', 'Storm-charged repair bay. Team fully restored.')]);
+      say([W.zone === 'emberbold' ? p('Ember Clinic', 'Forge-heated repair bay. HP and energy fully restored.') : p('Pylon Clinic', 'Storm-charged repair bay. HP and energy fully restored.')]);
       saveGame();
       return;
     case 'shop': G.overlay = { kind: 'shop', premium: W.zone === 'voltspire' || W.zone === 'emberbold' }; emit(); return;

@@ -5,7 +5,7 @@
 import { MOVES, STATUS_INFO, type Move } from '../data/moves';
 import { getEffectiveness } from '../data/types';
 import { ITEMS, type ItemId } from '../data/items';
-import { type Mecha, maxHp, stats, species, alive, mechaName, gainXp, xpYield, MAX_ENERGY } from './mecha';
+import { type Mecha, maxHp, stats, species, alive, mechaName, gainXp, xpYield, maxEnergy, coreVal } from './mecha';
 
 export type Side = 'p' | 'e';
 export type BattleKind = 'wild' | 'collector' | 'tournament' | 'boss';
@@ -39,6 +39,8 @@ export interface Battle {
   pi: number;            // active indexes
   ei: number;
   participants: Set<string>;
+  /** enemy uid → player mechas that gave or took damage against it (they share its XP) */
+  fought: Record<string, Set<string>>;
   turn: number;
   over: null | 'win' | 'lose' | 'run' | 'capture';
   needSwitch: boolean;   // player active fainted, must pick
@@ -48,22 +50,24 @@ export interface Battle {
   canRun: boolean;
 }
 
+const rnd = Math.random;
+
 export function createBattle(kind: BattleKind, title: string, party: Mecha[], enemies: Mecha[]): Battle {
   const pi = Math.max(0, party.findIndex(alive));
-  // energy is a per-fight resource: everyone starts at START_ENERGY and builds up slowly
-  for (const m of [...party, ...enemies]) m.energy = START_ENERGY;
+  // your energy carries over between fights (refilled at home and clinics);
+  // trained foes start full, wild ones somewhere in between
+  for (const m of party) m.energy = Math.min(maxEnergy(m), m.energy ?? maxEnergy(m));
+  for (const m of enemies) m.energy = kind === 'wild' ? Math.round(maxEnergy(m) * (0.5 + rnd() * 0.5)) : maxEnergy(m);
   return {
     kind, title, party, enemies, pi, ei: 0,
-    participants: new Set([party[pi].uid]), turn: 1, over: null, needSwitch: false, buffs: {}, heals: {},
+    participants: new Set([party[pi].uid]), fought: {}, turn: 1, over: null, needSwitch: false, buffs: {}, heals: {},
     canRun: kind === 'wild',
   };
 }
 
-const rnd = Math.random;
-export const START_ENERGY = 60;
-export const ENERGY_REGEN = 8;
-/** energy a mecha gets back each turn: base plus its fitted disk */
-export const regenOf = (m: Mecha) => ENERGY_REGEN + ((m.disk && ITEMS[m.disk as ItemId]?.regen) || 0);
+export const ENERGY_REGEN = 3;
+/** energy a mecha gets back each turn: base plus its Surge disk */
+export const regenOf = (m: Mecha) => ENERGY_REGEN + coreVal(m, 'surge');
 export const MAX_HEALS = 2;
 /** Can this mecha still use this move (energy, heal limit)? */
 export function canUse(b: Battle, m: Mecha, mv: Move) {
@@ -85,7 +89,7 @@ export function damageFor(att: Mecha, def: Mecha, mv: Move, b?: Battle) {
   const ratio = Math.pow(a.atk / Math.max(1, defense), 0.55);
   const atkType = species(att).type;
   const eff = mv.type === 'physical' ? 1 : getEffectiveness(mv.type, species(def).type);
-  const stab = mv.type === atkType ? 1.2 : 1;
+  const stab = mv.type === atkType ? 1.2 * (1 + coreVal(att, 'attune') / 100) : 1;
   const base = mv.power * ratio * (0.45 + 0.02 * att.level) * eff * stab;
   return { base, eff };
 }
@@ -139,15 +143,30 @@ function applyMove(b: Battle, side: Side, moveId: string, ev: BattleEvent[]) {
   }
   if (rnd() > mv.accuracy) { ev.push({ t: 'miss', side: other }); return; }
   const { base, eff } = damageFor(user, target, mv, b);
-  const crit = rnd() < 0.06 + stats(user).int / 1200;
+  const crit = rnd() < 0.06 + stats(user).int / 1200 + coreVal(user, 'focus') / 100;
   const dmg = Math.max(1, Math.round(base * (0.9 + rnd() * 0.2) * (crit ? 1.5 : 1)));
   target.hp = Math.max(0, target.hp - dmg);
   ev.push({ t: 'hit', side: other, dmg, hp: target.hp, eff, crit });
+  // whoever trades blows with a foe shares its XP
+  const pm = side === 'p' ? user : target, em = side === 'p' ? target : user;
+  (b.fought[em.uid] ??= new Set()).add(pm.uid);
+  const sip = coreVal(user, 'siphon');
+  if (sip && alive(user)) {
+    const amt = Math.min(maxHp(user) - user.hp, Math.round(dmg * sip / 100));
+    if (amt > 0) { user.hp += amt; ev.push({ t: 'heal', side, amount: amt, hp: user.hp }); }
+  }
+  const spk = coreVal(target, 'spike');
+  if (spk && alive(user)) {
+    const back = Math.max(1, Math.round(dmg * spk / 100));
+    user.hp = Math.max(0, user.hp - back);
+    ev.push({ t: 'hit', side, dmg: back, hp: user.hp, eff: 1, crit: false });
+  }
   if (mv.drain && alive(user)) {
     const amt = Math.min(maxHp(user) - user.hp, Math.round(dmg * mv.drain));
     if (amt > 0) { user.hp += amt; ev.push({ t: 'heal', side, amount: amt, hp: user.hp }); }
   }
   if (alive(target) && mv.status && !target.status && rnd() < mv.status.chance) {
+    if (rnd() * 100 < coreVal(target, 'ward')) { ev.push({ t: 'msg', text: `${mechaName(target)}'s Ward disk blocks it.` }); return; }
     target.status = { id: mv.status.id, turns: STATUS_INFO[mv.status.id].turns };
     ev.push({ t: 'status', side: other, status: mv.status.id });
   }
@@ -157,8 +176,13 @@ function endOfTurn(b: Battle, ev: BattleEvent[]) {
   for (const side of ['p', 'e'] as Side[]) {
     const m = side === 'p' ? activeP(b) : activeE(b);
     if (!alive(m)) continue;
-    m.energy = Math.min(MAX_ENERGY, m.energy + regenOf(m));
+    m.energy = Math.min(maxEnergy(m), m.energy + regenOf(m));
     ev.push({ t: 'energy', side, energy: m.energy });
+    const mend = coreVal(m, 'mend');
+    if (mend && m.hp < maxHp(m)) {
+      const amt = Math.min(maxHp(m) - m.hp, Math.max(1, Math.round(maxHp(m) * mend / 100)));
+      m.hp += amt; ev.push({ t: 'heal', side, amount: amt, hp: m.hp });
+    }
     if (m.status && (m.status.id === 'burn' || m.status.id === 'poison')) {
       const dmg = Math.max(1, Math.round(maxHp(m) * 0.07));
       m.hp = Math.max(0, m.hp - dmg);
@@ -176,11 +200,16 @@ function checkFaints(b: Battle, ev: BattleEvent[]) {
   const e = activeE(b);
   if (!alive(e) && !ev.some(x => x.t === 'faint' && x.side === 'e')) {
     ev.push({ t: 'faint', side: 'e' });
-    // XP: participants full, bench 40%
+    // XP is split between the mechas that fought this foe (2 → 50% each, 3 → 33%).
+    // A mecha with a Learning disk earns a fighter's share even from the bench.
+    const fought = b.fought[e.uid] ?? new Set<string>();
+    let fighters = b.party.filter(m => alive(m) && fought.has(m.uid));
+    if (!fighters.length && alive(activeP(b))) fighters = [activeP(b)];
+    const n = Math.max(1, fighters.length);
     for (const m of b.party) {
       if (!alive(m)) continue;
-      const amount = xpYield(e, b.kind !== 'wild', m);
-      const share = b.participants.has(m.uid) ? amount : Math.round(amount * 0.4);
+      if (!fighters.includes(m) && !coreVal(m, 'learning')) continue;
+      const share = Math.max(1, Math.round(xpYield(e, b.kind !== 'wild', m) / n));
       const r = gainXp(m, share);
       ev.push({ t: 'xp', uid: m.uid, amount: share, levels: r.levels, level: m.level, learned: r.learned });
     }
@@ -234,7 +263,7 @@ export function runTurn(b: Battle, act: Action, bag: Record<string, number>): Ba
     if (it.revive && !alive(m)) { m.hp = Math.round(maxHp(m) / 2); }
     if (it.heal && alive(m)) m.hp = Math.min(maxHp(m), m.hp + it.heal);
     if (it.fullHeal && alive(m)) m.hp = maxHp(m);
-    if (it.energy) m.energy = Math.min(MAX_ENERGY, m.energy + it.energy);
+    if (it.energy) m.energy = Math.min(maxEnergy(m), m.energy + it.energy);
     if (act.target === b.pi) {
       ev.push({ t: 'heal', side: 'p', amount: 0, hp: m.hp }, { t: 'energy', side: 'p', energy: m.energy });
     }

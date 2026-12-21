@@ -3,8 +3,8 @@
  * React reads it through useGame(); the canvas world reads G directly.
  */
 import { useSyncExternalStore } from 'react';
-import { type Mecha, makeMecha, healFull, species } from './mecha';
-import type { ItemId } from '../data/items';
+import { type Mecha, makeMecha, healFull, species, fitProblem } from './mecha';
+import { ITEM_RENAMES, type ItemId } from '../data/items';
 import type { ZoneId } from '../data/world';
 import { QUESTS } from '../data/quests';
 import type { Battle } from './battle';
@@ -46,6 +46,7 @@ export type Overlay =
   | { kind: 'storage' }
   | { kind: 'tournament'; id: string }
   | { kind: 'card'; species: string; mecha?: Mecha; pick?: boolean }
+  | { kind: 'core'; uid: string }
   | { kind: 'settings' };
 
 export interface BattleCtx {
@@ -106,6 +107,17 @@ export function loadGame(): boolean {
     const s = JSON.parse(raw) as SaveData;
     if (s.v !== 2) return false;
     if (s.party.length) { s.flags.has_starter = true; s.flags.met_bram = true; }   // saves from before the workshop intro
+    // old single energy disks → core disks (back to the bag if the mecha can't hold it yet)
+    for (const [o, n] of Object.entries(ITEM_RENAMES)) {
+      const k = o as ItemId;
+      if (s.bag[k]) { s.bag[n] = (s.bag[n] ?? 0) + (s.bag[k] ?? 0); delete s.bag[k]; }
+    }
+    for (const m of [...s.party, ...s.storage]) {
+      if (!m.disk) continue;
+      const id = ITEM_RENAMES[m.disk] ?? (m.disk as ItemId);
+      delete m.disk;
+      if (!fitProblem(m, id)) (m.cores ??= []).push(id); else s.bag[id] = (s.bag[id] ?? 0) + 1;
+    }
     G.save = s;
     return true;
   } catch { return false; }

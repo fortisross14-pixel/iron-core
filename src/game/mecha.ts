@@ -1,5 +1,6 @@
 import { MODELS, type ModelData } from '../data/models';
 import { TYPE_MOVES, LEARN_LEVELS, type StatusId } from '../data/moves';
+import { ITEMS, TIER_LEVEL, type DiskFamily, type ItemId } from '../data/items';
 
 export interface Mecha {
   uid: string;
@@ -11,11 +12,39 @@ export interface Mecha {
   energy: number;
   moves: string[];
   status?: { id: StatusId; turns: number } | null;
-  /** fitted energy disk (item id) */
+  /** disks fitted in the core (item ids) */
+  cores?: string[];
+  /** legacy single disk (old saves) */
   disk?: string;
 }
 
+// ---------- the iron core: disk slots ----------
+/** slots in the core: 1 from the start (Learning only below LV10), 2 at LV25, 3 at LV40 */
+export const coreSlots = (m: Mecha) => (m.level >= TIER_LEVEL[2] ? 3 : m.level >= TIER_LEVEL[1] ? 2 : 1);
+/** level a disk needs */
+export function diskLevel(id: string) {
+  const d = ITEMS[id as ItemId]?.disk;
+  if (!d) return 999;
+  return d.family === 'learning' ? 1 : TIER_LEVEL[d.tier - 1];
+}
+/** why this disk can't go in this core (null = it fits) */
+export function fitProblem(m: Mecha, id: string, replacing?: string): string | null {
+  const d = ITEMS[id as ItemId]?.disk;
+  if (!d) return 'Not a disk';
+  if (m.level < diskLevel(id)) return `Needs LV${diskLevel(id)}`;
+  const others = (m.cores ?? []).filter(c => c !== replacing);
+  if (others.some(c => ITEMS[c as ItemId]?.disk?.family === d.family)) return `Already has a ${d.family} disk`;
+  if (!replacing && others.length >= coreSlots(m)) return 'Core full';
+  return null;
+}
+/** total value of a disk family in this mecha's core (0 if none) */
+export function coreVal(m: Mecha, fam: DiskFamily) {
+  for (const c of m.cores ?? []) { const d = ITEMS[c as ItemId]?.disk; if (d?.family === fam) return d.value; }
+  return 0;
+}
+
 export const MAX_ENERGY = 100;
+export const maxEnergy = (m: Mecha) => MAX_ENERGY + coreVal(m, 'reserve');
 export const MAX_LEVEL = 50;
 
 let uidCounter = Date.now() % 100000;
@@ -25,7 +54,7 @@ export const species = (m: Mecha | string): ModelData => MODELS[typeof m === 'st
 export const mechaName = (m: Mecha) => m.nick || species(m).surname;
 
 export function maxHp(m: Mecha) {
-  return Math.round(species(m).maxHp * (0.55 + 0.09 * m.level));
+  return Math.round(species(m).maxHp * (0.55 + 0.09 * m.level) * (1 + coreVal(m, 'vital') / 100));
 }
 function scale(base: number, level: number) {
   return base * (1 + 0.09 * (level - 1));
@@ -33,9 +62,9 @@ function scale(base: number, level: number) {
 export function stats(m: Mecha) {
   const b = species(m).baseStats;
   return {
-    atk: scale(b.attack, m.level),
-    def: scale(b.defense, m.level),
-    spd: scale(b.speed, m.level),
+    atk: scale(b.attack, m.level) * (1 + coreVal(m, 'edge') / 100),
+    def: scale(b.defense, m.level) * (1 + coreVal(m, 'guard') / 100),
+    spd: scale(b.speed, m.level) * (1 + coreVal(m, 'swift') / 100),
     int: scale(b.intelligence, m.level),
   };
 }
@@ -89,7 +118,7 @@ export function gainXp(m: Mecha, amount: number) {
 
 export function healFull(m: Mecha) {
   m.hp = maxHp(m);
-  m.energy = MAX_ENERGY;
+  m.energy = maxEnergy(m);
   m.status = null;
 }
 

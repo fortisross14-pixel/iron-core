@@ -320,7 +320,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     ],
     search: [
       { id: 's_cp1', x: 8, y: 4, kind: 'crate', loot: { item: 'big_repair', n: 1 } },
-      { id: 's_cp2', x: 22, y: 28, kind: 'scrap', loot: { item: 'flow_disk', n: 1 } },
+      { id: 's_cp2', x: 22, y: 28, kind: 'scrap', loot: { item: 'mend_1', n: 1 } },
       { id: 's_cp3', x: 48, y: 29, kind: 'crate', loot: { credits: 400 } },
       { id: 'lost_cart', x: 49, y: 4, kind: 'crate', loot: { credits: 0 }, questFlag: 'found_cart' },
     ],
@@ -394,7 +394,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { x: 31, y: 20, w: 10, h: 4, count: 3, pool: [{ sp: 'obsidian_ape', min: 18, max: 19, w: 1 }, { sp: 'magma_lizard', min: 18, max: 18, w: 2 }, { sp: 'pyre_serpent', min: 18, max: 19, w: 2 }] },
     ],
     search: [
-      { id: 's_mw1', x: 6, y: 10, kind: 'crate', loot: { item: 'surge_disk', n: 1 } },
+      { id: 's_mw1', x: 6, y: 10, kind: 'crate', loot: { item: 'surge_2', n: 1 } },
       { id: 's_mw2', x: 40, y: 8, kind: 'scrap', loot: { item: 'revive_spark', n: 2 } },
       { id: 's_mw3', x: 11, y: 27, kind: 'crate', loot: { item: 'overclock_core', n: 1 } },
     ],

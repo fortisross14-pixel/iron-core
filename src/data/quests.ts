@@ -94,7 +94,7 @@ export const QUESTS: Record<string, Quest> = {
   q_coolant: {
     id: 'q_coolant', title: 'Cold Core', main: false, giver: 'dara', where: 'Cinder Pass (ice pockets)',
     desc: 'Capture any Ice mecha. Dara needs its core for coolant.', goal: { type: 'capture', n: 1, ptype: 'ice' },
-    reward: { credits: 500, items: { flow_disk: 1 } },
+    reward: { credits: 500, items: { surge_1: 1 } },
   },
   q_cart: {
     id: 'q_cart', title: 'The Ore Cart', main: false, giver: 'tobb', where: 'Cinder Pass (far north-east)',
@@ -104,7 +104,7 @@ export const QUESTS: Record<string, Quest> = {
   q_dex16: {
     id: 'q_dex16', title: 'Sixteen Cores', main: false, giver: 'pip', where: 'Anywhere',
     desc: 'Own 16 different species.', goal: { type: 'dex', n: 16 },
-    reward: { items: { overclock_core: 2, surge_disk: 1 } },
+    reward: { items: { overclock_core: 2, attune_1: 1 } },
   },
 };
 

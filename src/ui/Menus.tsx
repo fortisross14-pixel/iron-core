@@ -1,10 +1,10 @@
 import { W } from '../world/runtime';
 import { useState } from 'react';
 import { G, S, emit, useGame, saveGame, wipeSave, toast, trackedQuest, trackQuest } from '../game/store';
-import { maxHp, mechaName, species, stats, xpToNext, MAX_ENERGY, alive, type Mecha } from '../game/mecha';
+import { maxHp, mechaName, species, stats, xpToNext, maxEnergy, alive, coreSlots, fitProblem, type Mecha } from '../game/mecha';
 import { MODEL_LIST, MODELS, RARITY_INFO } from '../data/models';
 import { MOVES } from '../data/moves';
-import { ITEMS, ITEM_LIST, type ItemId } from '../data/items';
+import { ITEMS, ITEM_LIST, TIER_LEVEL, type ItemId, type DiskId } from '../data/items';
 import { QUEST_LIST } from '../data/quests';
 import { TOURNAMENTS } from '../data/tournaments';
 import { MechaArt, PersonArt, TypeBadge } from './Art';
@@ -40,6 +40,7 @@ export function Overlay() {
     case 'storage': return <StorageSheet />;
     case 'tournament': return <TournamentSheet id={o.id} />;
     case 'card': return <CardSheet sp={o.species} m={o.mecha} pick={o.pick} />;
+    case 'core': return <CoreSheet uid={o.uid} />;
     case 'settings': return <SettingsSheet />;
   }
 }
@@ -53,7 +54,8 @@ function MechaRow({ m, onClick, right }: { m: Mecha; onClick?: () => void; right
       <div className="mrow-main">
         <div className="mrow-top"><b>{mechaName(m)}</b><span className="muted">LV {m.level}</span><TypeBadge type={sp.type} /></div>
         <div className="bar"><div className="bar-fill" style={{ width: `${f * 100}%`, background: f > 0.5 ? '#7fd04b' : f > 0.2 ? '#ffd24a' : '#ff4a3a' }} /></div>
-        <div className="muted small">{m.hp}/{maxHp(m)} HP · XP {m.xp}/{xpToNext(m.level)}{m.disk && ITEMS[m.disk as ItemId] ? <span style={{ color: ITEMS[m.disk as ItemId].color }}> · ◈ +{ITEMS[m.disk as ItemId].regen}ϟ</span> : null}</div>
+        <div className="muted small">{m.hp}/{maxHp(m)} HP · ϟ {Math.round(m.energy)}/{maxEnergy(m)} · XP {m.xp}/{xpToNext(m.level)}</div>
+        {!!m.cores?.length && <div className="core-chips">{m.cores.map(c => <span key={c} className="core-chip" style={{ color: ITEMS[c as ItemId]?.color, borderColor: ITEMS[c as ItemId]?.color }}>◈ {ITEMS[c as ItemId]?.name}</span>)}</div>}
       </div>
       {right}
     </div>
@@ -62,14 +64,94 @@ function MechaRow({ m, onClick, right }: { m: Mecha; onClick?: () => void; right
 
 function TeamSheet() {
   const s = S();
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= s.party.length) return;
+    [s.party[i], s.party[j]] = [s.party[j], s.party[i]];
+    sfx('click'); saveGame(); emit();
+  };
   return (
     <Sheet title={`Team · ${s.party.length}/6`}>
-      <div className="muted small pad">The first mecha leads in battle and follows you.</div>
+      <div className="muted small pad">The first mecha leads in battle and follows you. ▲▼ to reorder · Core to fit disks.</div>
       {s.party.map((m, i) => (
         <MechaRow key={m.uid} m={m} onClick={() => { G.overlay = { kind: 'card', species: m.species, mecha: m }; emit(); }}
-          right={i > 0 ? <button className="btn small" onClick={e => { e.stopPropagation(); s.party.splice(i, 1); s.party.unshift(m); sfx('click'); saveGame(); emit(); }}>Lead</button> : <span className="lead-tag">LEAD</span>} />
+          right={<div className="team-ctrl" onClick={e => e.stopPropagation()}>
+            {i === 0 ? <span className="lead-tag">LEAD</span> : null}
+            <div className="team-arrows">
+              <button className="btn small" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">▲</button>
+              <button className="btn small" disabled={i === s.party.length - 1} onClick={() => move(i, 1)} aria-label="Move down">▼</button>
+            </div>
+            <button className="btn small btn-primary" onClick={() => { sfx('open'); G.overlay = { kind: 'core', uid: m.uid }; emit(); }}>Core</button>
+          </div>} />
       ))}
       {s.storage.length > 0 && <div className="muted small pad">+{s.storage.length} in storage (Uncle’s Workshop / Industrial hall).</div>}
+    </Sheet>
+  );
+}
+
+/** Put a disk from the bag into a mecha's core (same family = upgrade/swap). Returns a problem or null. */
+function fitDisk(m: Mecha, id: ItemId): string | null {
+  const s = S();
+  const fam = ITEMS[id].disk!.family;
+  const same = (m.cores ?? []).find(c => ITEMS[c as ItemId]?.disk?.family === fam);
+  const why = fitProblem(m, id, same);
+  if (why) return why;
+  if (same) { m.cores = m.cores!.filter(c => c !== same); s.bag[same as ItemId] = (s.bag[same as ItemId] ?? 0) + 1; }
+  (m.cores ??= []).push(id);
+  s.bag[id] = (s.bag[id] ?? 0) - 1;
+  m.hp = Math.min(m.hp, maxHp(m)); m.energy = Math.min(m.energy, maxEnergy(m));
+  sfx('heal'); saveGame(); emit();
+  return null;
+}
+function removeDisk(m: Mecha, id: string) {
+  const s = S();
+  m.cores = (m.cores ?? []).filter(c => c !== id);
+  s.bag[id as ItemId] = (s.bag[id as ItemId] ?? 0) + 1;
+  m.hp = Math.min(m.hp, maxHp(m)); m.energy = Math.min(m.energy, maxEnergy(m));
+  sfx('click'); saveGame(); emit();
+}
+
+function CoreSheet({ uid }: { uid: string }) {
+  const s = S();
+  const m = [...s.party, ...s.storage].find(x => x.uid === uid);
+  if (!m) return null;
+  const slots = coreSlots(m);
+  const owned = (Object.keys(s.bag) as ItemId[]).filter(k => ITEMS[k]?.disk && (s.bag[k] ?? 0) > 0);
+  const back = () => { sfx('click'); G.overlay = { kind: 'team' }; emit(); };
+  return (
+    <Sheet title={`${mechaName(m)}’s Core · LV ${m.level}`}>
+      <div className="core-ring">
+        <MechaArt sp={m.species} className="core-img" />
+        <div className="core-slots">
+          {[0, 1, 2].map(i => {
+            const id = m.cores?.[i];
+            if (i >= slots) return <div key={i} className="core-slot locked">🔒 Slot {i + 1} · LV{TIER_LEVEL[i]}</div>;
+            if (!id) return <div key={i} className="core-slot empty">Empty slot{m.level < TIER_LEVEL[0] ? ' · Learning only until LV10' : ''}</div>;
+            const it = ITEMS[id as ItemId];
+            return <div key={i} className="core-slot" style={{ borderColor: it.color }}>
+              <span style={{ color: it.color }}>◈ <b>{it.name}</b></span><span className="muted small">{it.desc.split(' · ')[0]}</span>
+              <button className="btn small" onClick={() => removeDisk(m, id)}>Remove</button>
+            </div>;
+          })}
+        </div>
+      </div>
+      <div className="muted small pad">Disk tiers: I from LV10, II from LV25, III from LV40. One disk per family; a higher tier replaces the lower one.</div>
+      <div className="sheet-sub">Disks in your bag</div>
+      {!owned.length && <div className="muted small pad">No disks. Markets sell them under “Core Disks”.</div>}
+      {owned.map(k => {
+        const it = ITEMS[k];
+        const same = (m.cores ?? []).find(c => ITEMS[c as ItemId]?.disk?.family === it.disk!.family);
+        const why = fitProblem(m, k, same);
+        return (
+          <div key={k} className="irow">
+            <span className="item-icon" style={{ color: it.color }}>◈</span>
+            <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc}</span></div>
+            <span className="qty">×{s.bag[k]}</span>
+            <button className="btn small" disabled={!!why} title={why ?? ''} onClick={() => { const e = fitDisk(m, k); if (e) toast(e, '#ff7a5a'); }}>{why ?? (same ? 'Swap' : 'Fit')}</button>
+          </div>
+        );
+      })}
+      <button className="btn" onClick={back}>Back to team</button>
     </Sheet>
   );
 }
@@ -81,23 +163,20 @@ function BagSheet() {
   if (use) {
     const it = ITEMS[use];
     return (
-      <Sheet title={`${it.regen ? 'Fit' : 'Use'} ${it.name}`}>
+      <Sheet title={`${it.disk ? 'Fit' : 'Use'} ${it.name}`}>
         {s.party.map(m => {
-          if (it.regen) {
-            const fitted = m.disk === use;
-            return <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={fitted} onClick={() => {
-              s.bag[use] = (s.bag[use] ?? 0) - 1;
-              if (m.disk) s.bag[m.disk as ItemId] = (s.bag[m.disk as ItemId] ?? 0) + 1;   // old disk back to the bag
-              m.disk = use; sfx('heal'); saveGame(); setUse(null); emit();
-            }}>{fitted ? 'Fitted' : m.disk ? 'Swap' : 'Fit'}</button>} />;
+          if (it.disk) {
+            const same = (m.cores ?? []).find(c => ITEMS[c as ItemId]?.disk?.family === it.disk!.family);
+            const why = fitProblem(m, use, same);
+            return <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={!!why} onClick={() => { if (!fitDisk(m, use)) setUse(null); }}>{why ?? (same ? 'Swap' : 'Fit')}</button>} />;
           }
-          const ok = it.revive ? !alive(m) : alive(m) && (it.energy ? m.energy < MAX_ENERGY : m.hp < maxHp(m));
+          const ok = it.revive ? !alive(m) : alive(m) && (it.energy ? m.energy < maxEnergy(m) : m.hp < maxHp(m));
           return <MechaRow key={m.uid} m={m} right={<button className="btn small" disabled={!ok} onClick={() => {
             s.bag[use] = (s.bag[use] ?? 0) - 1;
             if (it.revive) m.hp = Math.round(maxHp(m) / 2);
             if (it.heal) m.hp = Math.min(maxHp(m), m.hp + it.heal);
             if (it.fullHeal) m.hp = maxHp(m);
-            if (it.energy) m.energy = Math.min(MAX_ENERGY, m.energy + it.energy);
+            if (it.energy) m.energy = Math.min(maxEnergy(m), m.energy + it.energy);
             sfx('heal'); saveGame(); setUse(null); emit();
           }}>Use</button>} />;
         })}
@@ -116,7 +195,7 @@ function BagSheet() {
             <span className="item-icon" style={{ color: it.color }}>{it.icon}</span>
             <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc}</span></div>
             <span className="qty">×{s.bag[k]}</span>
-            {usable ? <button className="btn small" onClick={() => { sfx('click'); setUse(k); }}>{it.regen ? 'Fit' : 'Use'}</button> : <span className="muted small">in battle</span>}
+            {usable ? <button className="btn small" onClick={() => { sfx('click'); setUse(k); }}>{it.disk ? 'Fit' : 'Use'}</button> : <span className="muted small">in battle</span>}
           </div>
         );
       })}
@@ -176,21 +255,38 @@ function QuestSheet() {
   );
 }
 
+/** which core disks each market sells (tier III is never sold: tournaments and deep ruins only) */
+const DISK_STOCK: Record<string, DiskId[]> = {
+  ironhaven: ['guard_1', 'edge_1', 'vital_1', 'surge_1', 'reserve_1', 'mend_1', 'learning_1'],
+  voltspire: ['guard_1', 'edge_1', 'vital_1', 'swift_1', 'surge_1', 'reserve_1', 'mend_1', 'ward_1', 'focus_1', 'learning_1',
+    'guard_2', 'edge_2', 'vital_2', 'swift_2', 'surge_2', 'reserve_2'],
+  emberbold: ['guard_1', 'edge_1', 'vital_1', 'swift_1', 'surge_1', 'reserve_1', 'mend_1', 'siphon_1', 'spike_1', 'ward_1', 'focus_1', 'attune_1', 'learning_1',
+    'guard_2', 'edge_2', 'vital_2', 'swift_2', 'surge_2', 'reserve_2', 'mend_2', 'siphon_2', 'spike_2', 'ward_2', 'focus_2', 'attune_2'],
+};
+
 function ShopSheet({ premium }: { premium: boolean }) {
   const s = S();
-  const stock = ITEM_LIST.filter(i => premium || !['overclock_core', 'revive_spark', 'surge_disk'].includes(i.id));
+  const [tab, setTab] = useState<'supplies' | 'disks'>('supplies');
+  const supplies = ITEM_LIST.filter(i => !i.disk && (premium || !['overclock_core', 'revive_spark'].includes(i.id)));
+  const disks = (DISK_STOCK[W.zone] ?? DISK_STOCK.ironhaven).map(id => ITEMS[id]);
+  const row = (it: typeof ITEM_LIST[number]) => (
+    <div key={it.id} className="irow">
+      <span className="item-icon" style={{ color: it.color }}>{it.icon}</span>
+      <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc} · own {s.bag[it.id] ?? 0}</span></div>
+      <button className="btn small" disabled={s.credits < it.price} onClick={() => {
+        s.credits -= it.price; s.bag[it.id] = (s.bag[it.id] ?? 0) + 1; sfx('buy'); saveGame(); emit();
+      }}>{it.price} cr</button>
+    </div>
+  );
   return (
     <Sheet title={W.zone === 'emberbold' ? 'Forge Market' : premium ? 'Spire Market' : 'Ironhaven Market'}>
-      <div className="muted small pad">You have <b className="gold">{s.credits} cr</b></div>
-      {stock.map(it => (
-        <div key={it.id} className="irow">
-          <span className="item-icon" style={{ color: it.color }}>{it.icon}</span>
-          <div className="irow-main"><b>{it.name}</b><span className="muted small">{it.desc} · own {s.bag[it.id] ?? 0}</span></div>
-          <button className="btn small" disabled={s.credits < it.price} onClick={() => {
-            s.credits -= it.price; s.bag[it.id] = (s.bag[it.id] ?? 0) + 1; sfx('buy'); saveGame(); emit();
-          }}>{it.price} cr</button>
-        </div>
-      ))}
+      <div className="tabs">
+        <button className={`btn small ${tab === 'supplies' ? 'btn-primary' : ''}`} onClick={() => { sfx('click'); setTab('supplies'); }}>Supplies</button>
+        <button className={`btn small ${tab === 'disks' ? 'btn-primary' : ''}`} onClick={() => { sfx('click'); setTab('disks'); }}>◈ Core Disks</button>
+        <span className="muted small tabs-cr">You have <b className="gold">{s.credits} cr</b></span>
+      </div>
+      {tab === 'disks' && <div className="muted small pad">Disks go in a mecha’s core (Team → Core). 1 slot, 2 at LV25, 3 at LV40. Tier I needs LV10, II LV25, III LV40.</div>}
+      {(tab === 'supplies' ? supplies : disks).map(row)}
     </Sheet>
   );
 }

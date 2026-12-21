@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { G, S, emit, useGame } from '../game/store';
 import { runTurn, forcedSwitch, activeE, activeP, captureChance, damageFor, canUse, MAX_HEALS, regenOf, type BattleEvent, type Action } from '../game/battle';
-import { maxHp, mechaName, species, alive, stats, MAX_ENERGY, type Mecha } from '../game/mecha';
+import { maxHp, mechaName, species, alive, stats, maxEnergy, type Mecha } from '../game/mecha';
 import { MOVES, STATUS_INFO } from '../data/moves';
 import { ITEMS, type ItemId } from '../data/items';
 import { TypeBadge } from './Art';
@@ -264,7 +264,7 @@ export function BattleScreen() {
             </div>
           </>
         ) : panel === 'bag' ? (
-          <SubList onBack={() => setPanel('moves')} items={(Object.keys(bag) as ItemId[]).filter(k => (bag[k] ?? 0) > 0 && !ITEMS[k].capture && !ITEMS[k].regen).map(k => ({
+          <SubList onBack={() => setPanel('moves')} items={(Object.keys(bag) as ItemId[]).filter(k => (bag[k] ?? 0) > 0 && !ITEMS[k].capture && !ITEMS[k].disk).map(k => ({
             key: k, label: `${ITEMS[k].name} ×${bag[k]}`, sub: ITEMS[k].desc, color: ITEMS[k].color,
             disabled: busy || (ITEMS[k].revive ? !b.party.some(m => !alive(m)) : false),
             run: () => {
@@ -307,7 +307,7 @@ function Plate({ d, side }: { d: Disp; side: Side }) {
         {d.status && <span className="status-chip" style={{ background: STATUS_INFO[d.status as keyof typeof STATUS_INFO].color }}>{STATUS_INFO[d.status as keyof typeof STATUS_INFO].name}</span>}
       </div>
       <div className="bar"><div className="bar-fill" style={{ width: `${frac * 100}%`, background: col }} /></div>
-      <div className="bar thin"><div className="bar-fill" style={{ width: `${(d.energy / MAX_ENERGY) * 100}%`, background: '#7fd6ff' }} /></div>
+      <div className="bar thin"><div className="bar-fill" style={{ width: `${(d.energy / maxEnergy(d.m)) * 100}%`, background: '#7fd6ff' }} /></div>
       <div className="plate-hp">{side === 'p' ? `${Math.max(0, Math.round(d.hp))} / ${d.max} HP · ` : ''}<span className="plate-en">ϟ {Math.round(d.energy)}</span>{side === 'p' ? <span className="plate-regen"> +{regenOf(d.m)}/turn</span> : null}</div>
     </div>
   );
